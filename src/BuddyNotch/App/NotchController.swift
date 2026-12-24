@@ -1,0 +1,374 @@
+import AppKit
+import SwiftUI
+import CoreAudio
+import AudioToolbox
+import IOKit.ps
+import IOKit.pwr_mgt
+import CoreMediaIO
+import UniformTypeIdentifiers
+import ApplicationServices
+import Security
+import EventKit
+import Foundation
+import SQLite3
+import QuickLookThumbnailing
+
+final class NotchPanel: NSPanel {
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+    // Key only when the search field is clicked (becomesKeyOnlyIfNeeded).
+    override var canBecomeKey: Bool { true }
+}
+
+final class FirstMouseHostingView<V: View>: NSHostingView<V> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+final class NotchController {
+    let model: IslandModel
+    private var panel: NotchPanel!
+    private var collapseTimer: Timer?
+    private var monitors: [Any] = []
+    private var panelW: CGFloat = 760
+    private let panelH: CGFloat = 460
+
+    init(model: IslandModel) { self.model = model }
+
+    private var hoverStart: Date?
+    /// Area that opened the island (notch or the wider pill): staying in it keeps the island open.
+    private var openTrigger = NSRect.zero
+    private var cord: NotchPanel!
+    private var dragBaseline = NSPasteboard(name: .drag).changeCount
+    private var dropClear: Timer?
+    private var cordHover = false
+
+    private func cordFrame(_ screen: NSScreen) -> NSRect {
+        let h: CGFloat = 520
+        return NSRect(x: screen.frame.maxX - CordView.width, y: screen.frame.midY - h / 2, width: CordView.width, height: h)
+    }
+
+    /// Where the cord content actually is (clicks pass through elsewhere).
+    private func cordHitRect(_ screen: NSScreen) -> NSRect {
+        let f = cordFrame(screen)
+        if model.shots.isEmpty { return .zero }
+        if model.cordHidden { return NSRect(x: f.maxX - 3, y: f.midY - 60, width: 3, height: 120) }
+        if model.cordOpen {
+            let h = CGFloat(model.shots.count) * 94 + 24
+            return NSRect(x: f.maxX - 145, y: f.midY - h / 2, width: 145, height: h)
+        }
+        return NSRect(x: f.maxX - 18, y: f.midY - 30, width: 18, height: 60)
+    }
+
+    private func setupCord(_ screen: NSScreen) {
+        let c = NotchPanel(contentRect: cordFrame(screen), styleMask: [.borderless, .nonactivatingPanel],
+                           backing: .buffered, defer: false)
+        c.level = .floating
+        c.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+        c.isOpaque = false; c.backgroundColor = .clear; c.hasShadow = false
+        c.hidesOnDeactivate = false; c.becomesKeyOnlyIfNeeded = true
+        c.ignoresMouseEvents = true
+        let host = FirstMouseHostingView(rootView: CordView(m: model))
+        host.sizingOptions = []
+        host.frame = NSRect(origin: .zero, size: c.frame.size)
+        c.contentView = host
+        c.orderFrontRegardless()
+        cord = c
+    }
+
+    /// Notch size, or a virtual one under the menu bar on screens without a notch.
+    static func metrics(_ screen: NSScreen) -> (w: CGFloat, h: CGFloat, notch: Bool) {
+        if screen.safeAreaInsets.top > 0, let l = screen.auxiliaryTopLeftArea, let r = screen.auxiliaryTopRightArea {
+            return (max(120, r.minX - l.maxX), screen.safeAreaInsets.top, true)
+        }
+        let bar = screen.frame.maxY - screen.visibleFrame.maxY
+        return (80, max(22, min(bar, 40)), false)
+    }
+
+    private func panelFrame(_ screen: NSScreen) -> NSRect {
+        // Full screen width so the lights can run along the whole menu bar.
+        panelW = screen.frame.width
+        return NSRect(x: screen.frame.minX, y: screen.frame.maxY - panelH, width: panelW, height: panelH)
+    }
+
+    /// Screen plugged / unplugged / resolution changed.
+    @objc private func screensChanged() {
+        let screen = notchedScreen()
+        let mt = Self.metrics(screen)
+        model.notchW = mt.w; model.notchH = mt.h; model.hasNotch = mt.notch
+        let f = panelFrame(screen)
+        panel.setFrame(f, display: true)
+        panel.contentView?.frame = NSRect(origin: .zero, size: f.size)
+        let cf = cordFrame(screen)
+        cord.setFrame(cf, display: true)
+        cord.contentView?.frame = NSRect(origin: .zero, size: cf.size)
+    }
+
+    func setup() {
+        let screen = notchedScreen()
+        // Fixed frame: only the island inside animates, the window never resizes.
+        let frame = panelFrame(screen)
+        let p = NotchPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel],
+                           backing: .buffered, defer: false)
+        p.level = .popUpMenu
+        p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+        p.isOpaque = false; p.backgroundColor = .clear; p.hasShadow = false
+        p.hidesOnDeactivate = false; p.becomesKeyOnlyIfNeeded = true
+        p.ignoresMouseEvents = true
+
+        let host = FirstMouseHostingView(rootView: IslandRoot(m: model))
+        host.sizingOptions = []
+        host.frame = NSRect(origin: .zero, size: frame.size)
+        p.contentView = host
+        panel = p
+        p.orderFrontRegardless()
+        setupCord(screen)
+
+        model.onFinished = { [weak self] in self?.model.hovering = false }
+        NotificationCenter.default.addObserver(self, selector: #selector(screensChanged),
+                                               name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        startMonitors()
+    }
+
+    private func notchRect(_ screen: NSScreen) -> NSRect {
+        let top = model.notchH
+        if !model.hasNotch {
+            // No notch: the empty middle of the menu bar is the trigger.
+            return NSRect(x: screen.frame.midX - 100, y: screen.frame.maxY - top, width: 200, height: top)
+        }
+        if let l = screen.auxiliaryTopLeftArea, let r = screen.auxiliaryTopRightArea {
+            return NSRect(x: l.maxX, y: screen.frame.maxY - top, width: r.minX - l.maxX, height: top)
+        }
+        return NSRect(x: screen.frame.midX - model.notchW / 2, y: screen.frame.maxY - top,
+                      width: model.notchW, height: top)
+    }
+
+    /// Current island rect in screen coordinates (target of the animation).
+    private func islandRect(_ screen: NSScreen) -> NSRect {
+        let mode = model.mode
+        let size = model.size(mode)
+        let w = size.width + 2 * model.shoulder(mode)
+        return NSRect(x: screen.frame.midX - w / 2, y: screen.frame.maxY - model.topInset - size.height,
+                      width: w, height: size.height)
+    }
+
+    private func startMonitors() {
+        // .common so it still fires while a menu is open or the mouse is dragging.
+        Repeating.every(0.05) { [weak self] in self?.tick() }
+
+        // A click in another app closes the island, except while a permission waits.
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
+            guard let self, self.model.request == nil else { return }
+            self.setHover(false)
+        }) { monitors.append(m) }
+
+        // Esc: close; on a permission, hand it back to the terminal. Needs Accessibility, else no-op.
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: { [weak self] e in
+            guard e.keyCode == 53, let self else { return }
+            if self.model.request != nil { self.model.terminal() }
+            else if self.model.prompterPlaying { self.model.prompterToggle() }
+            else { self.setHover(false) }
+        }) { monitors.append(m) }
+
+        // Esc while typing in the search field (panel is key, global monitors don't see it).
+        if let m = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] e in
+            guard e.keyCode == 53, let self else { return e }
+            self.setHover(false)
+            return nil
+        }) { monitors.append(m) }
+
+        // Two-finger swipe on the trackpad: pages follow the fingers, then snap (like the iPhone home screen).
+        if let m = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel, handler: { [weak self] e in
+            self?.pageSwipe(e) ?? e
+        }) { monitors.append(m) }
+
+        Repeating.every(1) { [weak self] in self?.model.pruneSessions() }
+    }
+
+    private var swipeAxis: Bool?          // true = horizontal (row scroll / page swipe), false = let it scroll
+    private var swipeVelocity: CGFloat = 0
+    private var lastSwipe = Date.distantPast
+
+    /// Safety net: if the gesture's "ended" never arrives (island closed, focus change…), settle the page anyway.
+    private func settleSwipe() {
+        guard model.pageDrag != 0, Date().timeIntervalSince(lastSwipe) > 0.3 else { return }
+        finishSwipe()
+    }
+
+    private func finishSwipe() {
+        let m = model
+        let width = m.size(.expanded).width
+        var target = m.pageIndex
+        if m.pageDrag < -width * 0.15 || (m.pageDrag < -20 && swipeVelocity < -6) { target += 1 }
+        if m.pageDrag > width * 0.15 || (m.pageDrag > 20 && swipeVelocity > 6) { target -= 1 }
+        target = max(0, min(m.pages.count - 1, target))
+        let back = target < m.pageIndex
+        swipeVelocity = 0
+        withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) {
+            m.pageIndex = target
+            m.pageDrag = 0
+            // Going back: land at the end of the previous page's row, like one continuous strip.
+            if back {
+                m.rowAtEnd = true
+                m.rowAtStart = m.rowOverflow(target, visible: width - 28) <= 1
+            }
+        }
+    }
+
+    private var owning = false             // this gesture drives the page (not the row's scroll view)
+    private func pageSwipe(_ e: NSEvent) -> NSEvent? {
+        let m = model
+        guard m.mode == .expanded, m.tab == .home, !m.editingHome, !m.jiggle, m.detail == nil, !m.showSetup else { return e }
+        if e.momentumPhase != [] { return owning ? nil : e }   // inertia: the row keeps it, never switches page
+        if e.phase == .began || e.phase == .mayBegin { swipeAxis = nil; owning = false; swipeVelocity = 0 }
+        if swipeAxis == nil, e.phase == .changed || e.phase == .began {
+            let dx = abs(e.scrollingDeltaX), dy = abs(e.scrollingDeltaY)
+            if dx + dy > 0.5 { swipeAxis = dx > dy * 1.2 }
+        }
+        guard swipeAxis == true else { return e }
+        lastSwipe = Date()
+        if e.phase == .changed || e.phase == .began {
+            let d = e.scrollingDeltaX            // > 0: fingers move right → towards the previous page
+            if !owning {
+                // The row scrolls natively until it reaches its end in that direction.
+                let pastEdge = (d > 0 && m.rowAtStart) || (d < 0 && m.rowAtEnd)
+                guard pastEdge, m.pages.count > 1 else { return e }
+                owning = true
+            }
+            swipeVelocity = d
+            let atStart = m.pageIndex == 0 && m.pageDrag + d > 0
+            let atEnd = m.pageIndex == m.pages.count - 1 && m.pageDrag + d < 0
+            m.pageDrag += (atStart || atEnd) ? d * 0.3 : d
+            return nil
+        }
+        if e.phase == .ended || e.phase == .cancelled {
+            if owning { finishSwipe(); return nil }
+        }
+        return owning ? nil : e
+    }
+
+    /// Debug: open the island on page 0, scroll its row / drag the page, and save what the real window draws.
+    func debugCapture() {
+        let m = model
+        let keep = (m.pageIndex, m.hovering)
+        m.pageIndex = 0
+        debugHold = true
+        panel.ignoresMouseEvents = true
+        setHover(true)
+        let steps: [(CGFloat, CGFloat, String)] = [(0, 0, "a"), (120, 0, "b"), (0, -60, "c"), (0, 60, "d")]
+        for (n, st) in steps.enumerated() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9 * Double(n + 1)) { [weak self] in
+                guard let self else { return }
+                m.rowOffset = min(st.0, m.rowOverflow(0, visible: m.size(.expanded).width - 28)); m.pageDrag = st.1
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                    guard let v = self.panel.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return }
+                    v.cacheDisplay(in: v.bounds, to: rep)
+                    if let png = rep.representation(using: .png, properties: [:]) {
+                        try? png.write(to: URL(fileURLWithPath: "/tmp/notch-win-\(st.2).png"))
+                    }
+                }
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9 * Double(steps.count + 1)) { [weak self] in
+            m.rowOffset = 0; m.pageDrag = 0; m.pageIndex = keep.0
+            self?.debugHold = false
+            self?.setHover(keep.1)
+            notchLog("debug capture written")
+        }
+    }
+
+    private func setHover(_ on: Bool) {
+        collapseTimer?.invalidate(); collapseTimer = nil
+        if model.hovering != on { model.hovering = on }
+        // Give the keyboard back to the previous app after a search.
+        if !on, panel.isKeyWindow {
+            panel.resignKey()
+            panel.orderOut(nil)
+            panel.orderFrontRegardless()
+        }
+    }
+
+    private var debugHold = false
+    private func tick() {
+        if debugHold { return }
+        let screen = notchedScreen()
+        let mouse = NSEvent.mouseLocation
+        let notch = notchRect(screen)
+        // Hover target: the notch, or the whole visible pill when something runs (compact, echo, level…).
+        let pill: Set<IslandMode> = [.compact, .echo, .level, .recap, .notice]
+        let trigger = !model.hovering && pill.contains(model.mode) ? islandRect(screen).union(notch) : notch
+        if !model.hovering { openTrigger = trigger }
+
+        if model.request == nil {
+            if model.prompterPlaying {
+                // Teleprompter owns the island: no hover opening.
+            } else if !model.hovering {
+                if trigger.contains(mouse) {
+                    switch model.openMode {
+                    case .instant: setHover(true)
+                    case .delay:
+                        if let t = hoverStart { if Date().timeIntervalSince(t) >= 0.35 { setHover(true) } }
+                        else { hoverStart = Date() }
+                    case .click: break   // opened by a click on the island
+                    }
+                } else {
+                    hoverStart = nil
+                }
+            } else {
+                hoverStart = nil
+                let rect = islandRect(screen)
+                if panel.isKeyWindow {
+                    collapseTimer?.invalidate(); collapseTimer = nil   // typing: close by click elsewhere / Esc only
+                } else if mouse.y >= notch.minY && !openTrigger.contains(mouse) && model.hasNotch {
+                    setHover(false)                          // heading for a menu bar item
+                } else if rect.contains(mouse) {
+                    collapseTimer?.invalidate(); collapseTimer = nil
+                } else if mouse.y < rect.minY {
+                    setHover(false)                          // went below the island
+                } else if collapseTimer == nil {
+                    collapseTimer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: false) { [weak self] _ in
+                        self?.setHover(false)
+                    }
+                }
+            }
+        }
+
+        // File drag heading for the notch → drop zone.
+        let pressed = NSEvent.pressedMouseButtons & 1 != 0
+        let dragPB = NSPasteboard(name: .drag)
+        if !pressed {
+            dragBaseline = dragPB.changeCount
+            if model.dragCard != nil || model.dragPage != nil {   // dropped outside the editor's zones
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                    if NSEvent.pressedMouseButtons & 1 == 0 { self?.model.dragCard = nil; self?.model.dragPage = nil }
+                }
+            }
+            if model.dropReady && dropClear == nil {
+                dropClear = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: false) { [weak self] _ in
+                    self?.model.dropReady = false; self?.dropClear = nil
+                }
+            }
+        } else if dragPB.changeCount != dragBaseline, dragPB.types?.contains(.fileURL) == true {
+            let near = model.on(.shelfDrop) && mouse.y > screen.frame.maxY - 90 && abs(mouse.x - screen.frame.midX) < 320
+            if near != model.dropReady { model.dropReady = near }
+        }
+
+        settleSwipe()
+        // Only the island takes clicks; the transparent rest of the panel lets them through.
+        let take = islandRect(screen).contains(mouse)
+        if panel.ignoresMouseEvents == take { panel.ignoresMouseEvents = !take }
+
+        // Screenshot cord: hover unfolds it; only its content takes clicks.
+        let onCord = cordHitRect(screen).contains(mouse)
+        if cord.ignoresMouseEvents == onCord { cord.ignoresMouseEvents = !onCord }
+        if onCord != cordHover {
+            cordHover = onCord
+            if onCord && model.cordHidden { model.cordHidden = false }
+            model.holdCord(onCord)   // hover unfolds; leaving folds after 0.5 s
+        }
+    }
+
+    func showPermission(_ req: PermissionRequest, respond: @escaping RespondFn) {
+        setHover(false)
+        model.begin(req, respond: respond)
+        if !model.quiet && model.on(.sounds) { NSSound(named: "Glass")?.play() }
+    }
+}

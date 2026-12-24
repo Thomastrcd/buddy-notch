@@ -1,0 +1,83 @@
+import AppKit
+import SwiftUI
+import CoreAudio
+import AudioToolbox
+import IOKit.ps
+import IOKit.pwr_mgt
+import CoreMediaIO
+import UniformTypeIdentifiers
+import ApplicationServices
+import Security
+import EventKit
+import Foundation
+import SQLite3
+import QuickLookThumbnailing
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    var model: IslandModel!
+    var controller: NotchController!
+    var server: SocketServer!
+    var services: [NotchService] = []
+    var settingsWindow: SettingsWindow?
+
+    func applicationDidFinishLaunching(_: Notification) {
+        // Single-instance lock
+        let lk = open("/tmp/buddy-notch.lock", O_CREAT | O_RDWR, mode_t(0o600))
+        guard lk >= 0, flock(lk, LOCK_EX | LOCK_NB) == 0 else { exit(0) }
+
+        let mt = NotchController.metrics(notchedScreen())
+        model = IslandModel(notchW: mt.w, notchH: mt.h)
+        model.hasNotch = mt.notch
+        controller = NotchController(model: model)
+        controller.setup()
+
+        services = ServiceRegistry.startAll(model)
+
+        let settings = SettingsWindow(model: model)
+        settingsWindow = settings
+        model.openSettings = { [weak settings] in settings?.show() }
+
+        server = SocketServer()
+        server.onAsk = { [weak self] req, respond in
+            guard let self else { return }
+            // Turned off in settings: the agent asks in its own UI.
+            if !self.model.on(req.questions == nil ? .permissions : .questions) { respond([:]); return }
+            if self.model.on(.autoApprove) && self.model.trusted.contains(req.session) && req.questions == nil {
+                // Trusted session: risky commands never get here (filtered before), so allow now.
+                notchLog("auto-approve \(req.agent) session=\(req.session) \(req.cmd.prefix(80))")
+                respond(["behavior": "allow"])
+                self.model.showLevel(LevelHUD(kind: .auto, value: 1, muted: false,
+                                              label: String(req.cmd.prefix(16))), duration: 1.5)
+                return
+            }
+            notchLog("ask \(req.agent) session=\(req.session) \(req.title)")
+            self.controller.showPermission(req, respond: respond)
+        }
+        server.onShow = { [weak self] msg in
+            notchLog("show copilot msg=\(msg.prefix(80))")
+            self?.model.agentEvent(agent: "copilot", state: "attention", session: "copilot", cwd: "", message: msg)
+        }
+        server.onSnapshot = { [weak self] in
+            if let m = self?.model { MainActor.assumeIsolated { notchSnapshot(m) } }
+            self?.controller.debugCapture()
+        }
+        server.onStatus = { [weak self] agent, state, session, cwd, message, event in
+            guard let m = self?.model else { return }
+            notchLog("status \(agent) \(state) session=\(session) cwd=\(cwd) msg=\(message.prefix(80))")
+            // No session id (e.g. a hook fired outside a real session): it would never get its "done"
+            // and keep a ghost "working" buddy and timer forever. Copilot is the only one without ids.
+            if agent != "copilot" && session == agent && state != "end" && state != "done" { return }
+            // Copilot moved on: a pending notch question was answered elsewhere.
+            if agent == "copilot" && state != "attention" && m.request?.agent == "copilot" { m.cancelPending() }
+            // Claude stopped / was interrupted: its pending question is gone.
+            if agent == "claude" && (state == "done" || state == "end") && m.request?.session == session { m.cancelPending() }
+            if state == "end" { m.trusted.remove(session) }
+            // One Copilot line: `show` (notification) carries no session id.
+            m.agentEvent(agent: agent, state: state, session: agent == "copilot" ? "copilot" : session,
+                         cwd: cwd, message: message, event: event)
+        }
+        // close hook (postToolUse / agentStop): the request was settled elsewhere.
+        server.onClose = { [weak self] in self?.model.cancelPending() }
+        server.start()
+    }
+}
