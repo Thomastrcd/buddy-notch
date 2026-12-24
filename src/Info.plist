@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key>
+    <string>local.copilot-notch.daemon</string>
+    <key>CFBundleDisplayName</key>
+    <string>Buddy Notch</string>
+    <key>CFBundleName</key>
+    <string>Buddy Notch</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>L'encoche affiche ton prochain événement.</string>
+    <key>NSRemindersFullAccessUsageDescription</key>
+    <string>L'encoche affiche tes rappels et te permet de les cocher.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>L'encoche écoute ta voix pendant la dictée (⌥ droite maintenue).</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>La dictée transforme ta voix en texte, sur le Mac.</string>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>L'encoche affiche et contrôle la musique en cours (Musique, Spotify).</string>
+</dict>
+</plist>
