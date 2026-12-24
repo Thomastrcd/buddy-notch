@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeSubmitPrompt": [
+      {
+        "command": "\"$HOME/.buddy-notch/hook.sh\" status cursor working; echo '{\"continue\":true}'"
+      }
+    ],
+    "afterShellExecution": [
+      {
+        "command": "\"$HOME/.buddy-notch/hook.sh\" status cursor working"
+      }
+    ],
+    "afterMCPExecution": [
+      {
+        "command": "\"$HOME/.buddy-notch/hook.sh\" status cursor working"
+      }
+    ],
+    "afterFileEdit": [
+      {
+        "command": "\"$HOME/.buddy-notch/hook.sh\" status cursor working"
+      }
+    ],
+    "postToolUse": [
+      {
+        "command": "\"$HOME/.buddy-notch/hook.sh\" status cursor working"
+      }
+    ],
+    "stop": [
+      {
+        "command": "\"$HOME/.buddy-notch/hook.sh\" status cursor done"
+      }
+    ]
+  }
+}

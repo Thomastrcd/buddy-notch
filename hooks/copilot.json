@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "hooks": {
+    "permissionRequest": [
+      {
+        "matcher": "bash|shell",
+        "type": "command",
+        "bash": "\"$HOME/.buddy-notch/hook.sh\" ask",
+        "timeoutSec": 120
+      }
+    ],
+    "notification": [
+      {
+        "matcher": "permission_prompt|elicitation_dialog",
+        "type": "command",
+        "bash": "\"$HOME/.buddy-notch/hook.sh\" show",
+        "timeoutSec": 5
+      }
+    ],
+    "postToolUse": [
+      {
+        "type": "command",
+        "bash": "\"$HOME/.buddy-notch/hook.sh\" status copilot working tool",
+        "timeoutSec": 5
+      }
+    ],
+    "agentStop": [
+      {
+        "type": "command",
+        "bash": "\"$HOME/.buddy-notch/hook.sh\" status copilot done",
+        "timeoutSec": 5
+      }
+    ],
+    "userPromptSubmitted": [
+      {
+        "type": "command",
+        "bash": "\"$HOME/.buddy-notch/hook.sh\" status copilot working",
+        "timeoutSec": 5
+      }
+    ]
+  }
+}
