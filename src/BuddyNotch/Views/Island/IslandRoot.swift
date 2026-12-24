@@ -1,0 +1,155 @@
+import AppKit
+import SwiftUI
+import CoreAudio
+import AudioToolbox
+import IOKit.ps
+import IOKit.pwr_mgt
+import CoreMediaIO
+import UniformTypeIdentifiers
+import ApplicationServices
+import Security
+import EventKit
+import Foundation
+import SQLite3
+import QuickLookThumbnailing
+
+struct IslandRoot: View {
+    @ObservedObject var m: IslandModel
+
+    var body: some View {
+        let mode = m.mode
+        let size = m.size(mode)
+        let s = m.shoulder(mode)
+        let shape = IslandShape(bottomRadius: m.bottomRadius(mode), shoulder: s, roundTop: !m.hasNotch)
+
+        // Clock-driven glow (no @State): pulses only while a permission waits.
+        let perm = mode == .permission
+        let lvl = mode == .level ? m.level : nil
+        let preview = m.lightPreview
+        let wantPerm = (perm && m.on(.lightPermission)) || preview
+        let lit = (wantPerm || (lvl != nil && m.on(.lightLevels))) && !m.quiet && m.lightStyle != .off
+        // Permission: whole menu bar. Levels: the lit width follows the value.
+        let span: Double = wantPerm ? 1 : lvl?.span ?? 0
+        let w = size.width + 2 * s
+        let k = m.lightIntensity
+        let style = m.lightStyle
+        let animate = wantPerm || (lit && m.lightTheme == .rainbow)
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: !animate)) { ctx in
+            let t = ctx.date.timeIntervalSinceReferenceDate
+            let g = wantPerm ? 0.5 + 0.5 * sin(t * 2.8) : 0.6
+            let light: Color = (lvl != nil && !wantPerm && m.levelOwnColors) ? lvl!.tint : m.lightTheme.color(t)
+            ZStack(alignment: .top) {
+                // Light along the menu bar, brightest at the notch.
+                GeometryReader { geo in
+                    let full = geo.size.width
+                    let bw = max(w + 40, full * span)
+                    // Short fixed fade at the ends; none at full width, so it reaches the screen edges.
+                    let fade = span >= 0.99 ? 0.0 : min(0.2, 50 / bw)
+                    let beam = LinearGradient(stops: [
+                        .init(color: light.opacity(fade == 0 ? 1 : 0), location: 0),
+                        .init(color: light, location: max(0.0001, fade)),
+                        .init(color: light, location: min(0.9999, 1 - fade)),
+                        .init(color: light.opacity(fade == 0 ? 1 : 0), location: 1),
+                    ], startPoint: .leading, endPoint: .trailing)
+                    ZStack(alignment: .top) {
+                        // Soft wash hanging from the top edge, fading down the menu bar.
+                        beam.frame(width: bw, height: m.notchH)
+                            .mask(LinearGradient(colors: [.white, .white.opacity(0)],
+                                                 startPoint: .top, endPoint: .bottom))
+                            .blur(radius: 8)
+                            .opacity(0.6)
+                        // Bright line on the very top edge of the screen, with its own glow.
+                        beam.frame(width: bw, height: 6).blur(radius: 4)
+                        beam.frame(width: bw, height: 2)
+                    }
+                    .frame(width: full, alignment: .center)
+                    .mask(HStack(spacing: 0) {
+                        Color.white
+                        LinearGradient(colors: [.white, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 14)
+                        Color.clear.frame(width: max(0, w - 28))
+                        LinearGradient(colors: [.clear, .white], startPoint: .leading, endPoint: .trailing).frame(width: 14)
+                        Color.white
+                    })
+                }
+                .frame(height: m.notchH + 6)
+                .opacity(lit && style == .bar ? (0.6 + 0.4 * g) * k : 0)
+                .animation(.spring(response: 0.35, dampingFraction: 0.8), value: span)
+                .animation(.easeInOut(duration: 0.3), value: lit)
+
+                ZStack(alignment: .top) {
+                    shape.fill(Color.black)
+                    if mode == .expanded { HomeBackdrop(m: m) }
+                    content(mode)
+                        .padding(.horizontal, s)
+                        .id(mode)
+                        .transition(.asymmetric(
+                            insertion: .opacity.combined(with: .scale(scale: 0.96, anchor: .top))
+                                .animation(.easeOut(duration: 0.22).delay(0.08)),
+                            removal: .opacity.animation(.easeIn(duration: 0.08))))
+                }
+                .frame(width: w, height: size.height)
+                .clipShape(shape)
+                .contentShape(shape)
+                .onTapGesture {
+                    if mode == .prompter { m.prompterToggle(); return }
+                    if m.openMode == .click, mode != .expanded, mode != .permission { m.hovering = true }
+                }
+                .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+                    for p in providers {
+                        _ = p.loadObject(ofClass: NSURL.self) { obj, _ in
+                            guard let url = obj as? URL ?? (obj as? NSURL) as URL? else { return }
+                            DispatchQueue.main.async { m.addToShelf([url]) }
+                        }
+                    }
+                    return true
+                }
+                .contextMenu {
+                    ForEach(OpenMode.allCases, id: \.self) { o in
+                        Button((m.openMode == o ? "✓ " : "    ") + o.title) { m.openMode = o }
+                    }
+                    Divider()
+                    Button((m.meetingAuto ? "✓ " : "    ") + "Mode réunion automatique (caméra / micro)") {
+                        m.meetingAuto.toggle()
+                    }
+                    Divider()
+                    Button("Réglages…") { m.openSettings?() }
+                }
+                // Glow on the lower outline only: the top edge (menu bar) stays dark.
+                .overlay(ZStack {
+                    shape.stroke(light, lineWidth: 12).blur(radius: 9).opacity(lit ? min(1, (0.7 + 0.3 * g) * k) : 0)
+                    shape.stroke(light, lineWidth: 5).blur(radius: 3).opacity(lit ? min(1, (0.6 + 0.3 * g) * k) : 0)
+                    shape.stroke(light, lineWidth: 2.2).opacity(lit ? min(1, (0.85 + 0.15 * g) * k) : 0)
+                }
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .clear, location: 0.22),
+                                             .init(color: .white, location: 0.6), .init(color: .white, location: 1)],
+                                     startPoint: .top, endPoint: .bottom).padding(-16)))
+                // Halo style: a wide soft glow under the island.
+                .background(shape.fill(light).blur(radius: 26).scaleEffect(1.06, anchor: .top)
+                    .opacity(lit && style == .halo ? (0.35 + 0.35 * g) * k : 0))
+                .animation(island, value: mode)
+                .shadow(color: Color.black.opacity(mode == .closed || lit ? 0 : 0.4), radius: 14, y: 3)
+                .opacity(!m.hasNotch && mode == .closed ? 0 : 1)
+                .padding(.top, m.topInset)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+        .environment(\.colorScheme, .dark)
+        .environment(\.notchTheme, m.theme.tokens)
+    }
+
+    @ViewBuilder private func content(_ mode: IslandMode) -> some View {
+        switch mode {
+        case .closed:     Color.clear
+        case .compact:    CompactView(m: m)
+        case .echo:       EchoView(m: m)
+        case .level:      LevelView(m: m)
+        case .recap:      RecapView(m: m)
+        case .notice:     NoticeView(m: m)
+        case .dictation:  DictationView(m: m)
+        case .prompter:   PrompterView(m: m).padding(.top, m.notchH + 6)
+        case .drop:       DropZoneView().padding(.top, m.notchH + 8)
+        case .expanded:   ExpandedView(m: m).padding(.top, m.notchH + 8)
+        case .permission: PermissionView(m: m).padding(.top, m.notchH + 8)
+        }
+    }
+}
