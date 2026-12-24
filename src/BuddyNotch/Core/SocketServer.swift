@@ -1,0 +1,180 @@
+import AppKit
+import SwiftUI
+import CoreAudio
+import AudioToolbox
+import IOKit.ps
+import IOKit.pwr_mgt
+import CoreMediaIO
+import UniformTypeIdentifiers
+import ApplicationServices
+import Security
+import EventKit
+import Foundation
+import SQLite3
+import QuickLookThumbnailing
+
+final class SocketServer {
+    var onAsk:   ((PermissionRequest, @escaping RespondFn) -> Void)?
+    var onShow:  ((String) -> Void)?
+    var onClose: (() -> Void)?
+    var onSnapshot: (() -> Void)?
+    var onStatus: ((_ agent: String, _ state: String, _ session: String, _ cwd: String, _ message: String, _ event: String) -> Void)?
+
+    private var serverFD: Int32 = -1
+    private var source: DispatchSourceRead?
+
+    func start() {
+        unlink(kSocket)
+        serverFD = socket(AF_UNIX, SOCK_STREAM, 0)
+        guard serverFD >= 0 else { return }
+
+        var addr = sockaddr_un()
+        addr.sun_family = sa_family_t(AF_UNIX)
+        _ = withUnsafeMutablePointer(to: &addr.sun_path.0) { ptr in
+            kSocket.withCString { strncpy(ptr, $0, 103) }
+        }
+        let size = socklen_t(MemoryLayout<sockaddr_un>.size)
+        let bound = withUnsafePointer(to: &addr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(serverFD, $0, size) }
+        }
+        guard bound == 0, listen(serverFD, 8) == 0 else { return }
+
+        source = DispatchSource.makeReadSource(fileDescriptor: serverFD, queue: .global())
+        source?.setEventHandler { [weak self] in
+            let fd = accept(self?.serverFD ?? -1, nil, nil)
+            guard fd >= 0 else { return }
+            DispatchQueue.global().async { self?.handle(fd) }
+        }
+        source?.resume()
+    }
+
+    private func handle(_ fd: Int32) {
+        var data = Data()
+        var buf = [UInt8](repeating: 0, count: 65_536)
+        while true {
+            let n = read(fd, &buf, buf.count)
+            if n <= 0 { break }
+            data.append(contentsOf: buf[..<n])
+        }
+        guard !data.isEmpty,
+              let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        else { close(fd); return }
+
+        let mode = payload["mode"] as? String ?? "show"
+        switch mode {
+        case "ask":
+            let cwd = payload["cwd"] as? String ?? ""
+            let req: PermissionRequest
+            if (payload["agent"] as? String) == "claude-question" {
+                guard let r = Self.claudeQuestion(payload, cwd: cwd) else { close(fd); return }
+                req = r
+            } else if (payload["agent"] as? String) == "claude" {
+                guard let r = Self.claudeRequest(payload, cwd: cwd) else { close(fd); return }
+                req = r
+            } else {
+                let cmds = findCommands(payload)
+                guard cmds.count == 1, let cmd = cmds.first,
+                      !cmd.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                      cmd.count <= 1_500,
+                      !containsBypass(payload), !isRisky(cmd),
+                      cmd.range(of: simpleReadPattern, options: .regularExpression) == nil
+                else { close(fd); return }
+                req = PermissionRequest(cmd: revealHidden(cmd), cwd: cwd, agent: "copilot",
+                                        title: "Copilot veut lancer une commande", session: "copilot")
+            }
+
+            DispatchQueue.main.async { [weak self] in
+                self?.onAsk?(req) { response in
+                    // Empty response = write nothing: Copilot asks in the terminal.
+                    if !response.isEmpty, let d = try? JSONSerialization.data(withJSONObject: response) {
+                        _ = d.withUnsafeBytes { write(fd, $0.baseAddress!, d.count) }
+                    }
+                    close(fd)
+                }
+            }
+
+        case "close":
+            DispatchQueue.main.async { [weak self] in self?.onClose?() }
+            close(fd)
+
+        case "snapshot":   // debug: render the home of each page to /tmp/notch-snap-N.png
+            DispatchQueue.main.async { [weak self] in self?.onSnapshot?() }
+            close(fd)
+
+        case "status":
+            let agent = (payload["agent"] as? String ?? "agent").lowercased()
+            let state = payload["state"] as? String ?? "working"
+            let session = payload["session_id"] as? String ?? payload["sessionId"] as? String ?? agent
+            let cwd = payload["cwd"] as? String ?? ""
+            let message = payload["message"] as? String ?? ""
+            let event = payload["event"] as? String ?? payload["hook_event_name"] as? String ?? ""
+            DispatchQueue.main.async { [weak self] in self?.onStatus?(agent, state, session, cwd, message, event) }
+            close(fd)
+
+        default: // show
+            let msg = payload["message"] as? String ?? "Copilot t'attend."
+            DispatchQueue.main.async { [weak self] in self?.onShow?(msg) }
+            close(fd)
+        }
+    }
+
+    func stop() { source?.cancel(); close(serverFD); unlink(kSocket) }
+
+    /// Claude Code PermissionRequest payload → what the island shows. nil = let Claude ask in its own UI.
+    /// AskUserQuestion payload (PreToolUse) → question card. nil = Claude asks in its own UI.
+    static func claudeQuestion(_ p: [String: Any], cwd: String) -> PermissionRequest? {
+        guard (p["tool_name"] as? String) == "AskUserQuestion",
+              let input = p["tool_input"] as? [String: Any],
+              let qs = input["questions"] as? [[String: Any]], (1...4).contains(qs.count) else { return nil }
+        var out: [AskQuestion] = []
+        for q in qs {
+            guard let text = q["question"] as? String,
+                  let opts = q["options"] as? [[String: Any]], !opts.isEmpty else { return nil }
+            let labels = opts.compactMap { $0["label"] as? String }
+            guard labels.count == opts.count else { return nil }
+            out.append(AskQuestion(question: revealHidden(text), header: q["header"] as? String ?? "",
+                                   options: labels, details: opts.map { $0["description"] as? String ?? "" },
+                                   multi: q["multiSelect"] as? Bool ?? false))
+        }
+        var r = PermissionRequest(cmd: out.map(\.question).joined(separator: "\n"), cwd: cwd, agent: "claude",
+                                  title: out.count == 1 ? "Claude te pose une question" : "Claude te pose \(out.count) questions",
+                                  session: p["session_id"] as? String ?? "claude")
+        r.questions = out
+        return r
+    }
+
+    static func claudeRequest(_ p: [String: Any], cwd: String) -> PermissionRequest? {
+        let tool = p["tool_name"] as? String ?? ""
+        let input = p["tool_input"] as? [String: Any] ?? [:]
+        let session = p["session_id"] as? String ?? "claude"
+        // Interactive tools need Claude's own UI (an allow without updatedInput is ignored).
+        let interactive: Set<String> = ["AskUserQuestion", "ExitPlanMode", "EnterPlanMode"]
+        guard !tool.isEmpty, !interactive.contains(tool),
+              input["dangerouslyDisableSandbox"] as? Bool != true, !containsBypass(input) else { return nil }
+
+        let text: String
+        let title: String
+        switch tool {
+        case "Bash":
+            guard let c = input["command"] as? String else { return nil }
+            text = c; title = "Claude veut lancer une commande"
+        case "Edit", "MultiEdit", "Write", "NotebookEdit":
+            text = input["file_path"] as? String ?? input["notebook_path"] as? String ?? tool
+            title = "Claude veut modifier un fichier"
+        case "WebFetch":
+            text = input["url"] as? String ?? tool; title = "Claude veut ouvrir une page web"
+        case "WebSearch":
+            text = input["query"] as? String ?? tool; title = "Claude veut faire une recherche web"
+        default:
+            // MCP and other tools: name + compact JSON of the arguments.
+            let args = (try? JSONSerialization.data(withJSONObject: input, options: [.sortedKeys]))
+                .flatMap { String(data: $0, encoding: .utf8) } ?? ""
+            let name = tool.hasPrefix("mcp__") ? tool.split(separator: "_").filter { !$0.isEmpty }.dropFirst().joined(separator: " · ") : tool
+            text = args.count > 400 ? String(args.prefix(400)) + "…" : args
+            title = "Claude veut utiliser \(name)"
+        }
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty, t.count <= 1_500, !isRisky(t) else { return nil }
+        return PermissionRequest(cmd: revealHidden(t), cwd: cwd, agent: "claude", title: title, session: session)
+    }
+}
