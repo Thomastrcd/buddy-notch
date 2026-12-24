@@ -1,0 +1,13 @@
+# Build output
+build/
+
+# macOS
+.DS_Store
+
+# Local, not part of Buddy Notch
+.github/modernize/
+test2.txt
+installer-notch-copilot-v2.sh
+src/copilot-notch.swift
+src/notch-install.json
+src/notch-simple.json
