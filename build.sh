@@ -25,6 +25,7 @@ if [ "${1:-}" = "--install" ]; then
     cp build/buddy-notch ~/.buddy-notch/.buddy-notch.new
     mv -f ~/.buddy-notch/.buddy-notch.new ~/.buddy-notch/buddy-notch
     cp src/hook.sh src/buddy-send.py ~/.buddy-notch/
+    chmod +x ~/.buddy-notch/hook.sh ~/.buddy-notch/buddy-send.py   # agent hooks run hook.sh directly
     cp src/icons/* ~/.buddy-notch/icons/
     codesign --verify ~/.buddy-notch/buddy-notch
     # Note: macOS refuses the first launchd spawn of a new binary ("Launch Constraint Violation");
