@@ -18,6 +18,8 @@
     <string>La météo de l'encoche utilise la position du Mac.</string>
     <key>NSLocationWhenInUseUsageDescription</key>
     <string>La météo de l'encoche utilise la position du Mac.</string>
+    <key>NSCameraUsageDescription</key>
+    <string>Le widget Miroir affiche ta caméra, seulement quand tu l'allumes.</string>
     <key>NSMicrophoneUsageDescription</key>
     <string>L'encoche écoute ta voix pendant la dictée (⌥ droite maintenue).</string>
     <key>NSSpeechRecognitionUsageDescription</key>

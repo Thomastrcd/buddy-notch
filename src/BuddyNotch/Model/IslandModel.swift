@@ -272,6 +272,9 @@ final class IslandModel: ObservableObject {
         didSet { Self.defaults.set(shelf.map(\.path), forKey: "shelf") }
     }
     @Published var dropReady = false
+    /// Mirror widget: camera on (until the island closes) and the ring light of its detail page.
+    @Published var mirrorOn = false
+    @Published var mirrorRing = false
     /// Zone under the dragged file in the drop tray (highlighted).
     @Published var dropTarget: DropTarget?
     /// A file is being dragged out of the shelf: don't open the drop tray for it.
@@ -343,7 +346,7 @@ final class IslandModel: ObservableObject {
 
     @Published var hovering = false {
         didSet {
-            if !hovering { tab = .home; clipQuery = ""; scrub = nil; detail = nil; editingHome = false; dragCard = nil; editHover = nil; jiggle = false; renamingPage = nil; pageDrag = 0; showSetup = false; iconPickerFor = nil; pageActionsFor = nil; newPageOpen = false }
+            if !hovering { mirrorOn = false; mirrorRing = false; tab = .home; clipQuery = ""; scrub = nil; detail = nil; editingHome = false; dragCard = nil; editHover = nil; jiggle = false; renamingPage = nil; pageDrag = 0; showSetup = false; iconPickerFor = nil; pageActionsFor = nil; newPageOpen = false }
             else if hovering != oldValue { applyPageTheme(); musicRefresh?(); yazioRefresh?(); ghRefresh?(); hevyRefresh?() }   // fresh data when the island opens
         }
     }

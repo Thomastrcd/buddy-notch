@@ -23,7 +23,8 @@ final class MeetingService: NotchService {
     }
 
     private func poll() {
-        let busy = micInUse() || cameraInUse()
+        // The mirror widget's own camera use is not a meeting.
+        let busy = micInUse() || (cameraInUse() && !MirrorCamera.shared.running)
         if busy != model.inMeeting {
             notchLog("meeting \(busy ? "on" : "off")")
             model.inMeeting = busy
