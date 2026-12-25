@@ -6,7 +6,7 @@ A living MacBook notch for AI coding agents. Claude Code, GitHub Copilot CLI, Co
 
 Needs macOS 26 or later on an Apple silicon Mac.
 
-1. Download `BuddyNotch.dmg` from the [releases](../../releases), open it and drag **Buddy Notch** into **Applications**.
+1. Download [`releases/BuddyNotch.dmg`](releases/BuddyNotch.dmg), open it and drag **Buddy Notch** into **Applications**.
 2. Open it. The app isn't notarized by Apple, so macOS blocks the first launch: go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway** (once).
 3. Hover the notch. The orange **réglages** pill opens the quick setup:
    - **Brancher tes agents IA**: one click adds the hooks to Claude Code, Codex, Cursor and Copilot CLI (your other settings stay, a `*.buddy-backup` copy is kept).
