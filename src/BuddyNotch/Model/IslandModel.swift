@@ -316,15 +316,23 @@ final class IslandModel: ObservableObject {
     @Published var prompterText: String = defaults.string(forKey: "prompterText") ?? "" {
         didSet { Self.defaults.set(prompterText, forKey: "prompterText") }
     }
-    @Published var prompterSpeed: Double = { let v = defaults.double(forKey: "prompterSpeed"); return v > 0 ? v : 40 }() {
+    @Published var prompterSpeed: Double = { let v = defaults.double(forKey: "prompterSpeed"); return v > 0 ? v : 20 }() {
         didSet { Self.defaults.set(prompterSpeed, forKey: "prompterSpeed") }
     }
+    /// Index in `prompterColors`.
+    @Published var prompterColor: Int = defaults.integer(forKey: "prompterColor") {
+        didSet { Self.defaults.set(prompterColor, forKey: "prompterColor") }
+    }
+    static let prompterColors: [Color] = [.white, Color(red: 1, green: 0.86, blue: 0.3), Color(red: 0.45, green: 0.95, blue: 0.6),
+                                          Color(red: 0.45, green: 0.85, blue: 1), Color(red: 1, green: 0.62, blue: 0.35), Color(red: 1, green: 0.55, blue: 0.8)]
+    /// Pause before the text starts moving, to settle the eyes on the first line.
+    static let prompterLeadIn = 1.5
     @Published private(set) var prompterPlaying = false
     private(set) var prompterStart = Date()
     private(set) var prompterOffset: Double = 0
     func prompterToggle() {
         if prompterPlaying {
-            prompterOffset += Date().timeIntervalSince(prompterStart) * prompterSpeed
+            prompterOffset += max(0, Date().timeIntervalSince(prompterStart) - (prompterOffset == 0 ? Self.prompterLeadIn : 0)) * prompterSpeed
             prompterPlaying = false
         } else {
             guard !prompterText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
@@ -595,7 +603,7 @@ final class IslandModel: ObservableObject {
             if tab == .home && editingHome { return CGSize(width: 790, height: notchH + 280) }
             if tab == .home && (detail != nil || showSetup) { return CGSize(width: 600, height: notchH + 280) }
             return CGSize(width: 560, height: notchH + 168)
-        case .prompter:   return CGSize(width: 520, height: notchH + 104)
+        case .prompter:   return CGSize(width: 580, height: notchH + 150)
         case .drop:       return CGSize(width: 440, height: notchH + 118)
         case .permission:
             if let qs = request?.questions {

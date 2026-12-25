@@ -97,7 +97,17 @@ struct PrompterEditor: View {
                 }
                 .buttonStyle(.plain)
                 Text("Vitesse \(Int(m.prompterSpeed))").font(.system(size: 10)).foregroundColor(secondary)
-                Slider(value: $m.prompterSpeed, in: 15...120).frame(width: 110).controlSize(.mini)
+                Slider(value: $m.prompterSpeed, in: 3...80).frame(width: 110).controlSize(.mini)
+                HStack(spacing: 5) {
+                    ForEach(IslandModel.prompterColors.indices, id: \.self) { i in
+                        Button { m.prompterColor = i } label: {
+                            Circle().fill(IslandModel.prompterColors[i]).frame(width: 13, height: 13)
+                                .overlay(Circle().strokeBorder(Color.white, lineWidth: m.prompterColor == i ? 2 : 0).padding(-3))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.leading, 3)
             }
             .frame(width: 120)
         }
@@ -109,19 +119,32 @@ struct PrompterView: View {
     @ObservedObject var m: IslandModel
     var body: some View {
         let start = m.prompterStart, base = m.prompterOffset, speed = m.prompterSpeed
-        TimelineView(.animation(minimumInterval: 1 / 60)) { ctx in
-            let y = base + ctx.date.timeIntervalSince(start) * speed
-            Text(m.prompterText)
-                .font(.system(size: 17, weight: .semibold)).foregroundColor(.white)
-                .multilineTextAlignment(.center).lineSpacing(5)
-                .frame(maxWidth: .infinity).fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 24)
-                .offset(y: 30 - y)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .clipped()
-                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .white, location: 0.2),
-                                             .init(color: .white, location: 0.8), .init(color: .clear, location: 1)],
-                                     startPoint: .top, endPoint: .bottom))
+        let color = IslandModel.prompterColors[min(max(0, m.prompterColor), IslandModel.prompterColors.count - 1)]
+        let lead = base == 0 ? IslandModel.prompterLeadIn : 0
+        GeometryReader { geo in
+            // Reading line at 40 % of the height: the first line starts there, then the text climbs.
+            let line = geo.size.height * 0.4
+            TimelineView(.animation(minimumInterval: 1 / 60)) { ctx in
+                let y = base + max(0, ctx.date.timeIntervalSince(start) - lead) * speed
+                Text(m.prompterText)
+                    .font(.system(size: 19, weight: .semibold)).foregroundColor(color)
+                    .multilineTextAlignment(.center).lineSpacing(6)
+                    .frame(maxWidth: .infinity).fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 36)
+                    .offset(y: line - 12 - y)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .clipped()
+                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .white.opacity(0.35), location: 0.18),
+                                                 .init(color: .white, location: 0.32), .init(color: .white, location: 0.62),
+                                                 .init(color: .clear, location: 1)],
+                                         startPoint: .top, endPoint: .bottom))
+            }
+            // Reading line markers
+            ForEach([0, 1], id: \.self) { side in
+                Image(systemName: side == 0 ? "arrowtriangle.right.fill" : "arrowtriangle.left.fill")
+                    .font(.system(size: 8)).foregroundColor(color.opacity(0.6))
+                    .position(x: side == 0 ? 14 : geo.size.width - 14, y: line)
+            }
         }
         .overlay(alignment: .bottomTrailing) {
             Text("clic pour arrêter").font(.system(size: 9)).foregroundColor(tertiary).padding(8)
