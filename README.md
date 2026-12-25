@@ -2,6 +2,8 @@
 
 A living MacBook notch for AI coding agents. Claude Code, GitHub Copilot CLI, Codex and Cursor each get a little buddy under the camera. It walks while the agent works, jumps when it needs you and rests when it is done. Hover the notch to open an island with widgets, the clipboard, a file shelf and tools. Agent permissions and questions can be answered right from it.
 
+![Buddy Notch home page](docs/images/home-aurora.png)
+
 ## Install
 
 Needs macOS 26 or later on an Apple silicon Mac.
@@ -26,7 +28,8 @@ Releases are built by GitHub Actions: pushing a tag `vX.Y.Z` builds, signs and p
 - **Home pages:**
   - Several pages ("Accueil", "Santé", "Dev"…), each with its own widgets and theme.
   - Trackpad paging and iPhone-like jiggle editing.
-  - Widgets: Agents, Music, Weather & agenda, Reminders, Note, Pomodoro, Clock, GitHub, YAZIO and Hevy. Each has several looks and a detail page.
+  - Widgets: Agents, Music, Weather, Agenda, Reminders, Note, Pomodoro, Clock, Batteries, Countdown, Stocks, System (with fan control), GitHub, YAZIO, Hevy and Mirror. Each has several looks and a detail page: see [the widget reference](docs/reference/widgets.md).
+  - Themes, including animated ones and Liquid Glass.
 - **System:**
   - Volume, brightness, battery and caps-lock HUD.
   - ⌘ shortcut echoes.
@@ -38,6 +41,19 @@ Releases are built by GitHub Actions: pushing a tag `vX.Y.Z` builds, signs and p
   - Drop shelf.
   - Screenshot and AirDrop cord.
 - **Dictation:** hold right ⌥, speak, release. On-device speech recognition types at the cursor, with a selectable language.
+
+## Screenshots
+
+Fictional demo data. More in [the widget reference](docs/reference/widgets.md).
+
+| | |
+|---|---|
+| ![Permission prompt](docs/images/state-permission.png) | ![System detail](docs/images/detail-system.png) |
+| Answer an agent's permission request from the notch | System monitor, top apps and fan control |
+| ![Ocean theme](docs/images/home-ocean.png) | ![Ember theme](docs/images/home-ember.png) |
+| Clock, system and batteries on the Océan theme | Health widgets on the Braise theme |
+| ![Opal theme](docs/images/home-opal.png) | ![Weather detail](docs/images/detail-weather.png) |
+| GitHub, stocks and a countdown on the animated Opale theme | Weather detail page |
 
 ## Build from source
 
