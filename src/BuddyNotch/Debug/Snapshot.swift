@@ -35,5 +35,27 @@ import QuickLookThumbnailing
         }
     }
     m.pageIndex = keep
+    widgetGallery(m)
     notchLog("snapshot written")
+}
+
+/// Debug: every registered widget in every look, one row per widget → /tmp/notch-widgets.png.
+@MainActor func widgetGallery(_ m: IslandModel) {
+    let view = VStack(alignment: .leading, spacing: 10) {
+        ForEach(WidgetRegistry.all, id: \.card.rawValue) { spec in
+            HStack(alignment: .top, spacing: 10) {
+                ForEach(spec.looks, id: \.style) { look in spec.view(m, look.style) }
+            }
+        }
+    }
+    .padding(14)
+    .background(Color(white: 0.08))
+    .environment(\.colorScheme, .dark)
+    .environment(\.notchTheme, m.theme.tokens)
+    let r = ImageRenderer(content: view)
+    r.scale = 2
+    if let img = r.nsImage, let tiff = img.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
+       let png = rep.representation(using: .png, properties: [:]) {
+        try? png.write(to: URL(fileURLWithPath: "/tmp/notch-widgets.png"))
+    }
 }
