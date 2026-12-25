@@ -32,7 +32,7 @@ struct HomePage: Codable, Identifiable, Equatable {
 
 /// Several looks per widget, like system widgets.
 enum WidgetStyle: String, CaseIterable {
-    case standard, small, wide, art, ring, count, weather, agenda, postit
+    case standard, small, wide, art, ring, count, postit
     var title: String {
         switch self {
         case .standard: return "Standard"
@@ -41,8 +41,6 @@ enum WidgetStyle: String, CaseIterable {
         case .art: return "Pochette"
         case .ring: return "Anneau"
         case .count: return "Compteur"
-        case .weather: return "Météo"
-        case .agenda: return "Agenda"
         case .postit: return "Post-it"
         }
     }

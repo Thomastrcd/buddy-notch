@@ -142,13 +142,25 @@ final class IslandModel: ObservableObject {
             for i in p.indices {
                 p[i].name = p[i].name.replacingOccurrences(of: "page:[0-9A-Fa-f-]{36}", with: "", options: .regularExpression)
                 if p[i].name.trimmingCharacters(in: .whitespaces).isEmpty { p[i].name = "Page \(i + 1)" }
+                p[i].widgets = Self.migrateWidgets(p[i].widgets)
             }
             return p
         }
         // First run with pages: the old single home becomes "Accueil", plus Santé and Dev.
-        let old = defaults.stringArray(forKey: "homeCards") ?? ["agents", "music", "info"]
+        let old = migrateWidgets(defaults.stringArray(forKey: "homeCards") ?? ["agents", "music", "weather", "agenda"])
         return [HomePage(name: "Accueil", symbol: "house.fill", widgets: old)] + HomePage.templates[1...2].map {
             var p = $0; p.id = UUID().uuidString; return p
+        }
+    }
+    /// Renamed widget ids: the combined "Météo & agenda" card became two widgets.
+    static func migrateWidgets(_ ids: [String]) -> [String] {
+        ids.flatMap { id -> [String] in
+            switch id {
+            case "info": return ["weather.small", "agenda.small"]
+            case "info.weather": return ["weather"]
+            case "info.agenda": return ["agenda"]
+            default: return [id]
+            }
         }
     }
     /// Widgets of the current page (all editing code goes through this).

@@ -87,23 +87,112 @@ struct SkyView: View {
     }
 }
 
+/// Weather card: sky background (standard), compact temperature (small), or with the next hours (wide).
 struct WeatherWidget: View {
     @ObservedObject var m: IslandModel
+    var style: WidgetStyle = .standard
     var body: some View {
         let w = m.weather
-        WidgetBox(width: 150) {
-            SkyView(symbol: m.weatherSymbol)
-        } content: {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(w.place.isEmpty ? "Météo" : w.place).font(.system(size: 11, weight: .semibold)).foregroundColor(.white).lineLimit(1)
-                Text(w.temp.isEmpty ? m.temperature : w.temp).font(.system(size: 34, weight: .light)).foregroundColor(.white)
-                Spacer(minLength: 0)
-                Image(systemName: m.weatherSymbol).symbolRenderingMode(.multicolor).font(.system(size: 13))
-                Text(w.desc.isEmpty ? " " : w.desc).font(.system(size: 10, weight: .medium)).foregroundColor(.white).lineLimit(1)
-                if !w.max.isEmpty {
-                    Text("H:\(w.max)  B:\(w.min)").font(.system(size: 10, weight: .medium)).foregroundColor(.white.opacity(0.8))
+        if style == .small {
+            Card(width: 112) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Image(systemName: m.weatherSymbol).symbolRenderingMode(.multicolor).font(.system(size: 20))
+                    Spacer(minLength: 0)
+                    Text(w.temp.isEmpty ? m.temperature : w.temp).font(.system(size: 28, weight: .semibold)).foregroundColor(.white)
+                    Text(w.place.isEmpty ? "Météo" : w.place).font(.system(size: 10, weight: .medium)).foregroundColor(secondary).lineLimit(1)
+                }
+            }
+        } else {
+            WidgetBox(width: HomeWidget(.weather, style).width) {
+                SkyView(symbol: m.weatherSymbol)
+            } content: {
+                HStack(alignment: .top, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(w.place.isEmpty ? "Météo" : w.place).font(.system(size: 11, weight: .semibold)).foregroundColor(.white).lineLimit(1)
+                        Text(w.temp.isEmpty ? m.temperature : w.temp).font(.system(size: 34, weight: .light)).foregroundColor(.white)
+                        Spacer(minLength: 0)
+                        Image(systemName: m.weatherSymbol).symbolRenderingMode(.multicolor).font(.system(size: 13))
+                        Text(w.desc.isEmpty ? " " : w.desc).font(.system(size: 10, weight: .medium)).foregroundColor(.white).lineLimit(1)
+                        if !w.max.isEmpty {
+                            Text("H:\(w.max)  B:\(w.min)").font(.system(size: 10, weight: .medium)).foregroundColor(.white.opacity(0.8))
+                        }
+                    }
+                    if style == .wide && !w.hours.isEmpty {
+                        HStack(spacing: 0) {
+                            ForEach(w.hours.prefix(5)) { h in
+                                VStack(spacing: 4) {
+                                    Text(h.label).font(.system(size: 9, weight: .semibold)).foregroundColor(.white.opacity(0.75))
+                                    Image(systemName: h.symbol).symbolRenderingMode(.multicolor).font(.system(size: 13))
+                                    Text(h.temp).font(.system(size: 11, weight: .semibold)).foregroundColor(.white)
+                                }
+                                .frame(maxWidth: .infinity)
+                            }
+                        }
+                        .frame(maxHeight: .infinity)
+                    }
                 }
             }
         }
     }
+}
+
+/// Full weather page: now, the next hours, the next days.
+struct WeatherPage: View {
+    @ObservedObject var m: IslandModel
+    var body: some View {
+        let w = m.weather
+            detailPanel {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(w.place.isEmpty ? "Météo" : w.place).font(.system(size: 11, weight: .semibold)).foregroundColor(secondary)
+                            Text(w.temp.isEmpty ? m.temperature : w.temp).font(.system(size: 34, weight: .semibold)).foregroundColor(.white)
+                            Text(w.desc).font(.system(size: 11)).foregroundColor(secondary).lineLimit(1)
+                        }
+                        Spacer()
+                        Image(systemName: m.weatherSymbol).symbolRenderingMode(.multicolor).font(.system(size: 30))
+                    }
+                    if !w.feels.isEmpty {
+                        HStack(spacing: 10) {
+                            Label("Ressenti \(w.feels)", systemImage: "thermometer.medium")
+                            Label(w.humidity, systemImage: "humidity")
+                            Label(w.wind, systemImage: "wind")
+                        }
+                        .font(.system(size: 10)).foregroundColor(secondary)
+                    }
+                    HStack(spacing: 0) {
+                        ForEach(w.hours) { h in
+                            VStack(spacing: 3) {
+                                Text(h.label).font(.system(size: 9, weight: .medium)).foregroundColor(tertiary)
+                                Image(systemName: h.symbol).symbolRenderingMode(.multicolor).font(.system(size: 13))
+                                Text(h.temp).font(.system(size: 11, weight: .semibold)).foregroundColor(.white)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
+                    HStack(spacing: 6) {
+                        ForEach(w.days) { d in
+                            HStack(spacing: 3) {
+                                Text(d.label).foregroundColor(secondary)
+                                Image(systemName: d.symbol).symbolRenderingMode(.multicolor)
+                                Text("\(d.min) / \(d.max)").foregroundColor(.white)
+                            }
+                            .font(.system(size: 10, weight: .medium))
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+        .onTapGesture(count: 2) { openBundle("com.apple.weather") }
+    }
+}
+
+// MARK: - Registration
+
+extension HomeCard { static let weather = HomeCard(rawValue: "weather") }
+
+extension WidgetSpec {
+    static let weather = WidgetSpec(.weather, "Météo", looks: [(.standard, 150), (.small, 112), (.wide, 300)],
+        view: { AnyView(WeatherWidget(m: $0, style: $1)) }, detail: { AnyView(WeatherPage(m: $0)) })
 }
