@@ -32,3 +32,9 @@ sequenceDiagram
 - The app shows the temperature in the System widget and the fan rpm in the wide look. The detail page has the fan panel.
 - The helper refuses to run without root. The installation itself needs the user's admin password and is not yet tested on this Mac.
 - Idle CPU is 1.7 % (SMC read every 16 s when closed, every 2 s when open).
+
+## Top apps (click on Processeur / Mémoire)
+
+- `ProcessSampler` (`Widgets/SystemProcesses.swift`): `proc_listallpids` + `proc_pid_rusage(RUSAGE_INFO_V4)`, CPU from user + system time deltas (mach timebase → ns), memory from `ri_phys_footprint` (Activity Monitor's "Memory"). Processes are grouped by their outermost `.app` bundle, so Chrome or Dia helpers count as one app. Only this user's processes are visible (others need root).
+- The sampler runs only while the list is shown (detail page open, every 2 s). The list shows the top 12 apps with icon, bar and value, a Processeur / Mémoire switch, and a quit button for regular apps (never Buddy Notch).
+- Checked on a real Mac: a browser with 43 helper processes is grouped into one row, with its CPU and memory summed.

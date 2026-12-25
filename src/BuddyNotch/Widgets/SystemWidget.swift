@@ -24,6 +24,9 @@ final class SystemStats: ObservableObject {
         didSet { IslandModel.defaults.set(fanMode.rawValue, forKey: "fanMode"); FanControl.apply(fanMode) }
     }
     var tempText: String? { cpuTemp.map { "\(Int($0.rounded())) °C" } }
+    // Top apps (only measured while the list is shown)
+    @Published var focus: SysFocus?
+    @Published var apps: [AppUsage] = []
 
     var thermalText: String {
         switch thermal {
@@ -174,6 +177,7 @@ final class SystemMonitorService: NotchService {
     private var lastSample = Date()
     private var count = 0
     private let smc = SMC()
+    private let processes = ProcessSampler()
     init(model: IslandModel) { self.model = model }
 
     func start() {
@@ -184,6 +188,10 @@ final class SystemMonitorService: NotchService {
             guard let self else { return }
             self.count += 1
             if self.model.mode == .expanded || self.count % 8 == 0 { self.sample() }
+            let st = SystemStats.shared
+            if st.focus != nil && self.model.mode == .expanded && self.model.detail == .system {
+                st.apps = self.processes.sample()
+            }
             if self.count % 10 == 0 {                       // every 20 s: keep-alive for the fan helper
                 let st = SystemStats.shared
                 if st.fanMode != .auto { FanControl.apply(st.fanMode) } else { FanControl.refreshState() }
@@ -267,8 +275,8 @@ final class SystemMonitorService: NotchService {
 
 // MARK: - Views
 
-private let sysTint = Color(red: 0.45, green: 0.8, blue: 1)
-private func gb(_ b: Double) -> String { String(format: "%.1f", b / 1_073_741_824).replacingOccurrences(of: ".", with: ",") }
+let sysTint = Color(red: 0.45, green: 0.8, blue: 1)
+func gb(_ b: Double) -> String { String(format: "%.1f", b / 1_073_741_824).replacingOccurrences(of: ".", with: ",") }
 private func rate(_ b: Double) -> String {
     if b < 1024 { return "\(Int(b)) o/s" }
     if b < 1_048_576 { return "\(Int(b / 1024)) Ko/s" }
@@ -358,10 +366,32 @@ struct SystemWidget: View {
 struct SystemDetail: View {
     @ObservedObject var s = SystemStats.shared
     var body: some View {
+        if let f = s.focus {
+            ProcessList(s: s, focus: f)
+        } else {
+            overview.onDisappear { s.focus = nil }
+        }
+    }
+
+    /// "Apps ›" hint on the panels that open the process list.
+    private func appsHint(_ f: SysFocus) -> some View {
+        HStack(spacing: 2) { Text("Apps"); Image(systemName: "chevron.right") }
+            .font(.system(size: 9, weight: .bold)).foregroundColor(tertiary)
+    }
+
+    private func open(_ f: SysFocus) {
+        SystemStats.shared.apps = []
+        withAnimation(.easeOut(duration: 0.15)) { s.focus = f }
+    }
+
+    private var overview: some View {
         HStack(spacing: 10) {
             detailPanel {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("PROCESSEUR · 2 MIN").font(.system(size: 9, weight: .bold)).kerning(0.6).foregroundColor(tertiary)
+                    HStack {
+                        Text("PROCESSEUR · 2 MIN").font(.system(size: 9, weight: .bold)).kerning(0.6).foregroundColor(tertiary)
+                        Spacer(); appsHint(.cpu)
+                    }
                     HStack(alignment: .firstTextBaseline) {
                         Text("\(Int(s.cpu * 100)) %").font(.system(size: 28, weight: .bold).monospacedDigit()).foregroundColor(.white)
                         Spacer(minLength: 0)
@@ -376,9 +406,13 @@ struct SystemDetail: View {
                     .font(.system(size: 10, weight: .semibold))
                 }
             }
+            .contentShape(Rectangle()).onTapGesture { open(.cpu) }
             detailPanel {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("MÉMOIRE").font(.system(size: 9, weight: .bold)).kerning(0.6).foregroundColor(tertiary)
+                    HStack {
+                        Text("MÉMOIRE").font(.system(size: 9, weight: .bold)).kerning(0.6).foregroundColor(tertiary)
+                        Spacer(); appsHint(.memory)
+                    }
                     Text("\(gb(s.memUsed)) Go").font(.system(size: 22, weight: .bold).monospacedDigit()).foregroundColor(.white)
                     Meter(label: "sur \(gb(s.memTotal)) Go", value: s.memRatio, text: "\(Int(s.memRatio * 100)) %", color: .purple)
                     Spacer(minLength: 0)
@@ -391,6 +425,7 @@ struct SystemDetail: View {
                     Sparkline(points: s.netHistory, color: .purple, minValue: 0).frame(height: 34)
                 }
             }
+            .contentShape(Rectangle()).onTapGesture { open(.memory) }
             FanPanel(s: s).frame(width: 200)
         }
     }
