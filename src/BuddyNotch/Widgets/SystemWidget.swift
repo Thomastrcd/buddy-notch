@@ -366,11 +366,11 @@ struct SystemWidget: View {
 struct SystemDetail: View {
     @ObservedObject var s = SystemStats.shared
     var body: some View {
-        if let f = s.focus {
-            ProcessList(s: s, focus: f)
-        } else {
-            overview.onDisappear { s.focus = nil }
+        Group {
+            if let f = s.focus { ProcessList(s: s, focus: f) } else { overview }
         }
+        // Reset only when the whole page closes (not when the overview swaps for the list).
+        .onDisappear { s.focus = nil }
     }
 
     /// "Apps ›" hint on the panels that open the process list.
