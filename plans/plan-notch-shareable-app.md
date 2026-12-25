@@ -23,7 +23,7 @@ flowchart LR
 | `Core/HookInstaller.swift` | For Claude, Codex, Cursor, Copilot: detect the agent (config dir exists), detect our hooks (`.buddy-notch/hook.sh` in a command), merge template entries without touching others, one-time backup `*.buddy-backup`. Codex: also `[features] hooks = true` in `config.toml`. |
 | Setup checklist | New item "Brancher tes agents IA" (one click), "Lancer à l'ouverture de session" item for the bundle; Finder reveal points at the app. |
 | Fan helper | Install script copies from `AppInstall.resource("buddy-fan-helper")`. |
-| `build.sh --app` | Builds the bundle, generates the icon (`scripts/make-icon.swift`), signs (Encoche Dev if present, else ad hoc; helper first), makes `build/BuddyNotch.dmg` (app + Applications link). |
+| `build.sh --app` | Builds the bundle, generates the icon (`scripts/make-icon.swift`), signs (Buddy Notch if present, else ad hoc; helper first), makes `build/BuddyNotch.dmg` (app + Applications link). |
 | README | "Install (friends)" section: dmg, Open Anyway, quick setup. |
 
 ## Testing

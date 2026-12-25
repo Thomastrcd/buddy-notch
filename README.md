@@ -10,7 +10,7 @@ Needs macOS 26 or later on an Apple silicon Mac.
 2. Open it. The app isn't notarized by Apple, so macOS blocks the first launch: go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway** (once).
 3. Hover the notch. The orange **réglages** pill opens the quick setup:
    - **Brancher tes agents IA**: one click adds the hooks to Claude Code, Codex, Cursor and Copilot CLI (your other settings stay, a `*.buddy-backup` copy is kept).
-   - Start at login, then the macOS permissions you want (keys, calendar, dictation…).
+   - Start at login, then the macOS permissions you want (keys, calendar, dictation…). Why each one: [docs/explanation/permissions.md](docs/explanation/permissions.md).
 
 To build the app yourself: `./build.sh --app` makes `build/Buddy Notch.app` and `build/BuddyNotch.dmg`.
 
@@ -45,7 +45,7 @@ Requirements: macOS 26+ on a Mac with a notch, Xcode command-line tools.
 ./build.sh --install
 ```
 
-This builds `build/buddy-notch`, installs it in `~/.buddy-notch/` with the hook scripts, and loads the LaunchAgent `app.buddynotch.agent` (it starts at login and restarts after a crash). For stable macOS permissions across rebuilds, create a code-signing certificate named **Encoche Dev** in Keychain Access. Without it the build is signed ad hoc and macOS asks again after each build.
+This builds `build/buddy-notch`, installs it in `~/.buddy-notch/` with the hook scripts, and loads the LaunchAgent `app.buddynotch.agent` (it starts at login and restarts after a crash). For stable macOS permissions across rebuilds, create a self-signed code-signing certificate named **Buddy Notch** (Keychain Access → Certificate Assistant → Create a Certificate, type Code Signing). Without it the build is signed ad hoc and macOS asks again after each build.
 
 Then connect your agents with the templates in [`hooks/`](hooks/):
 

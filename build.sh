@@ -13,16 +13,16 @@ xcrun swiftc -O -wmo "${SOURCES[@]}" -o build/buddy-notch \
     -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker src/Info.plist
 # Stable signature (identifier + certificate) so macOS keeps the Calendar / Reminders / Desktop
 # permissions across rebuilds; ad-hoc signatures are identified by their hash, which changes every build.
-if security find-identity -p codesigning | grep -q "Encoche Dev"; then
-    # The identifier keeps its pre-rename value on purpose: macOS ties granted permissions to it.
-    codesign -f -s "Encoche Dev" -i local.copilot-notch.daemon build/buddy-notch 2>/dev/null
+if security find-identity -p codesigning | grep -q "Buddy Notch"; then
+    # macOS ties granted permissions to this identifier + certificate: keep both stable.
+    codesign -f -s "Buddy Notch" -i app.buddynotch.dev build/buddy-notch 2>/dev/null
 else
-    echo "warning: no 'Encoche Dev' certificate, ad-hoc signature (permissions asked again after each build)"
+    echo "warning: no 'Buddy Notch' certificate, ad-hoc signature (permissions asked again after each build)"
 fi
 # Fan helper: small root daemon for fan control, installed from the app (admin password once).
 xcrun swiftc -O src/Shared/SMC.swift src/FanHelper/main.swift -o build/buddy-fan-helper
-if security find-identity -p codesigning | grep -q "Encoche Dev"; then
-    codesign -f -s "Encoche Dev" -i app.buddynotch.fanhelper build/buddy-fan-helper 2>/dev/null
+if security find-identity -p codesigning | grep -q "Buddy Notch"; then
+    codesign -f -s "Buddy Notch" -i app.buddynotch.fanhelper build/buddy-fan-helper 2>/dev/null
 fi
 echo "built build/buddy-notch, build/buddy-fan-helper"
 if [ "${1:-}" = "--install" ]; then
@@ -79,7 +79,7 @@ if [[ "${1:-}" == "--app" ]]; then
     xcrun swift scripts/make-icon.swift "$ICONSET"
     iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
     # Same certificate on every release keeps the friends' macOS permissions across updates.
-    if security find-identity -p codesigning | grep -q "Encoche Dev"; then SIGN="Encoche Dev"; else SIGN="-"; fi
+    if security find-identity -p codesigning | grep -q "Buddy Notch"; then SIGN="Buddy Notch"; else SIGN="-"; fi
     codesign -f -s "$SIGN" -i app.buddynotch.fanhelper "$APP/Contents/Resources/buddy-fan-helper"
     codesign -f -s "$SIGN" "$APP"
     codesign --verify --deep --strict "$APP"

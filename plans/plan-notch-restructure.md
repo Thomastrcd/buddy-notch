@@ -96,3 +96,4 @@ A final class `FooService: NotchService` with `init(model:)` and `start()`, then
 - **Agent hooks** in Claude, Copilot, Codex and Cursor now call `$HOME/.buddy-notch/hook.sh`; templates are in `hooks/`.
 - **YAZIO client credentials** moved out of the code into `secrets.json` (not committed).
 - **Input Monitoring** was lost because it is keyed by binary path: re-add `buddy-notch`.
+- 2026-12-25: signing moved to a new self-signed certificate "Buddy Notch" and the dev identifier `app.buddynotch.dev` (the user accepted the one-time permission reset).

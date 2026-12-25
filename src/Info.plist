@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleIdentifier</key>
-    <string>local.copilot-notch.daemon</string>
+    <string>app.buddynotch.dev</string>
     <key>CFBundleDisplayName</key>
     <string>Buddy Notch</string>
     <key>CFBundleName</key>
