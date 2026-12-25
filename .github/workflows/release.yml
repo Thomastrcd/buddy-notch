@@ -1,0 +1,44 @@
+name: Release
+
+# Push a tag like v1.2.0: builds Buddy Notch.app, makes the dmg and publishes a GitHub release.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Select the newest Xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+      - name: Import the Buddy Notch signing certificate
+        # Same certificate on every release keeps users' macOS permissions across updates.
+        # Without the secrets the app is signed ad hoc.
+        env:
+          CERT_P12: ${{ secrets.BUDDY_CERT_P12 }}
+          CERT_PASSWORD: ${{ secrets.BUDDY_CERT_PASSWORD }}
+        if: env.CERT_P12 != ''
+        run: |
+          KC="$RUNNER_TEMP/signing.keychain-db"; KC_PW=$(openssl rand -hex 16)
+          echo "$CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KC_PW" "$KC"
+          security set-keychain-settings -lut 3600 "$KC"
+          security unlock-keychain -p "$KC_PW" "$KC"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KC" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KC_PW" "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/cert.p12"
+      - name: Tests
+        run: ./tests/run.sh
+      - name: Build the app and dmg
+        run: VERSION="${GITHUB_REF_NAME#v}" ./build.sh --app
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" build/BuddyNotch.dmg --title "Buddy Notch ${GITHUB_REF_NAME#v}" --generate-notes
