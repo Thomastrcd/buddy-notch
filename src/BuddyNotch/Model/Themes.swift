@@ -20,11 +20,13 @@ struct ThemeTokens {
     var stroke: Color
     var accent: Color
     var outlined = false
+    /// Liquid Glass: the island and cards use Apple's glass material over the desktop.
+    var glass = false
 }
 
 enum ThemeID: String, CaseIterable, Identifiable {
     case night, graphite, aurora, ocean, ember, forest, lavender, rose, neon, photo
-    case marble, ripple, chrome, sumi, riso, opal
+    case marble, ripple, chrome, sumi, riso, opal, glass
     var id: String { rawValue }
     /// Living scene drawn every frame while the island is open.
     var animated: Bool { [.marble, .ripple, .chrome, .sumi, .riso, .opal].contains(self) }
@@ -46,6 +48,7 @@ enum ThemeID: String, CaseIterable, Identifiable {
         case .sumi: return "Sumi"
         case .riso: return "Riso"
         case .opal: return "Opale"
+        case .glass: return "Liquid Glass"
         }
     }
     private static func rgb(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r / 255, green: g / 255, blue: b / 255) }
@@ -96,6 +99,9 @@ enum ThemeID: String, CaseIterable, Identifiable {
         case .riso:
             return ThemeTokens(backdrop: [Self.rgb(36, 20, 54), Self.rgb(14, 10, 26)], surface: Color.black.opacity(0.3),
                                stroke: Self.rgb(255, 72, 176).opacity(0.4), accent: Self.rgb(255, 72, 176))
+        case .glass:
+            return ThemeTokens(backdrop: [.clear, .clear], surface: Color.white.opacity(0.04),
+                               stroke: Color.white.opacity(0.22), accent: .white, glass: true)
         case .opal:
             return ThemeTokens(backdrop: [Self.rgb(30, 34, 52), Self.rgb(12, 14, 22)], surface: Color.white.opacity(0.1),
                                stroke: Color.white.opacity(0.16), accent: Self.rgb(186, 230, 253))

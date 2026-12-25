@@ -39,6 +39,12 @@ struct ThemeBackdrop: View {
                     TimelineView(.animation(minimumInterval: 1 / 20)) { ctx in
                         LivingScene(theme: theme, t: ctx.date.timeIntervalSinceReferenceDate)
                     }
+                } else if t.glass {
+                    // Light catching the top of the glass slab.
+                    LinearGradient(stops: [.init(color: .white.opacity(0.05), location: 0),
+                                           .init(color: .white.opacity(0.0), location: 0.45),
+                                           .init(color: .clear, location: 1)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
                 } else {
                     LinearGradient(colors: t.backdrop, startPoint: .topLeading, endPoint: .bottomTrailing)
                 }

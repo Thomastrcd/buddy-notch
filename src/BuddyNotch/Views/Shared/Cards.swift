@@ -31,9 +31,19 @@ struct Surface: View {
     var radius: CGFloat = 20
     @Environment(\.notchTheme) var theme
     var body: some View {
-        RoundedRectangle(cornerRadius: radius, style: .continuous).fill(theme.surface)
-            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .strokeBorder(theme.stroke, lineWidth: theme.outlined ? 1.2 : 1))
+        if theme.glass {
+            // Clear glass pebble on the glass island: refracts what is behind, light rim on top.
+            // Each card is its own glass pebble over the desktop (glass never refracts other glass).
+            Color.clear
+                .glassEffect(.regular.tint(.black.opacity(0.10)).interactive(), in: .rect(cornerRadius: radius, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0.05), .white.opacity(0.05), .white.opacity(0.28)],
+                                                 startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
+        } else {
+            RoundedRectangle(cornerRadius: radius, style: .continuous).fill(theme.surface)
+                .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(theme.stroke, lineWidth: theme.outlined ? 1.2 : 1))
+        }
     }
 }
 

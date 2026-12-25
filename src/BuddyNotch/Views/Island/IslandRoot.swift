@@ -77,7 +77,14 @@ struct IslandRoot: View {
                 .animation(.easeInOut(duration: 0.3), value: lit)
 
                 ZStack(alignment: .top) {
-                    shape.fill(Color.black)
+                    if mode == .expanded && m.theme.tokens.glass {
+                        // Liquid Glass: a light veil with a bright rim; the cards carry the glass.
+                        shape.fill(LinearGradient(colors: [.black.opacity(0.30), .black.opacity(0.14)], startPoint: .top, endPoint: .bottom))
+                            .overlay(shape.stroke(LinearGradient(colors: [.white.opacity(0.0), .white.opacity(0.35), .white.opacity(0.12)],
+                                                                 startPoint: .top, endPoint: .bottom), lineWidth: 1))
+                    } else {
+                        shape.fill(Color.black)
+                    }
                     if mode == .expanded { HomeBackdrop(m: m) }
                     content(mode)
                         .padding(.horizontal, s)
