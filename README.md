@@ -100,3 +100,7 @@ Design notes and history are in [`plans/`](plans/).
 tail -f ~/Library/Logs/BuddyNotch/buddy-notch.log
 echo '{}' | python3 ~/.buddy-notch/buddy-send.py snapshot   # renders every page to ~/.buddy-notch/run/notch-snap-N.png and the real window to ~/.buddy-notch/run/notch-win-*.png
 ```
+
+## License
+
+[MIT](LICENSE). Claude, Claude Code, Codex, Cursor, GitHub Copilot, YAZIO and Hevy are trademarks of their owners; Buddy Notch works with them and is not affiliated with or endorsed by them. The Copilot icon is a GitHub Octicon ([MIT](src/icons/LICENSE-octicons.txt)).

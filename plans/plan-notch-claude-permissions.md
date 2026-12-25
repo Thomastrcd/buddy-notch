@@ -33,4 +33,4 @@ Not possible: tool approvals in a plain Claude chat (claude.ai / desktop chat): 
 
 - `AskUserQuestion`, `ExitPlanMode`, `EnterPlanMode` are never shown: an allow without `updatedInput` is ignored by Claude Code for interactive tools.
 - Tested over the socket: risky Bash → empty answer; interactive tool → empty; benign request pending, released by `status claude done` for its session; output wrapper checked against a fake socket (`hookSpecificOutput.decision`).
-- The leftover previous notch app `PermissionRequest` hook (`its app` missing) stays and exits without output.
+- A leftover `PermissionRequest` hook from a previously installed notch app (its app is gone) stays and exits without output.

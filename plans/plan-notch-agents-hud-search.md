@@ -7,7 +7,7 @@
 3. Search in the clipboard tab.
 4. Volume and brightness shown in the notch.
 
-Out of scope: Claude Code permissions from the notch (the leftover previous notch app hooks in `~/.claude/settings.json` own `PermissionRequest`), hiding the system volume/brightness HUD (needs an event tap + Accessibility).
+Out of scope: Claude Code permissions from the notch (leftover hooks of a previously installed notch app in `~/.claude/settings.json` own `PermissionRequest`), hiding the system volume/brightness HUD (needs an event tap + Accessibility).
 
 ## Decisions
 

@@ -2,7 +2,7 @@
 
 ## Goal
 
-Close the gaps with a notch app's features page (items 3–8 of the comparison).
+Round out the feature set: items 3–8 of the backlog.
 
 ## Design
 
@@ -21,7 +21,7 @@ flowchart LR
 | 3 Meeting | `meetingSoon`: first timed event starting within 15 min (or started < 5 min ago). Compact mode shows a calendar dot + "dans N min" / "maintenant" when no agent needs attention. Clock tick every 20 s. Feature `meetingSoon` |
 | 4 Cord | Feature `instantShots`: sets `com.apple.screencapture show-thumbnail = false` (restored when off). Feature `airdropCord`: watch ~/Downloads, new file whose quarantine agent is `sharingd` joins the cord. Thumbnails through QuickLookThumbnailing (videos show a frame). Right-click "Masquer la corde"; a 3 pt edge strip brings it back on hover |
 | 5 Lumi | `Firefly` view per session: glowing core + halo, flicker, bobbing; white working, orange attention, green done. Several dance with phase offsets; the one waiting steps forward (bigger, lower). Used in the compact ear and the agents widgets (logo kept small next to it) |
-| 6 Codex / Cursor | Codex `~/.codex/hooks.json` (SessionStart, UserPromptSubmit, Pre/PostToolUse, Stop, SessionEnd → `status codex …`). Cursor `~/.cursor/hooks.json` replaces the dead previous notch app entries (beforeSubmitPrompt, after* , stop → `status cursor …`, `conversation_id` as session). Icons: Cursor.app icon, Codex SF symbol fallback. Backups kept |
+| 6 Codex / Cursor | Codex `~/.codex/hooks.json` (SessionStart, UserPromptSubmit, Pre/PostToolUse, Stop, SessionEnd → `status codex …`). Cursor `~/.cursor/hooks.json` replaces dead entries left by a previous notch app (beforeSubmitPrompt, after* , stop → `status cursor …`, `conversation_id` as session). Icons: Cursor.app icon, Codex SF symbol fallback. Backups kept |
 | 7 Themes | New animated `ThemeID`s: Marbre, Ondes, Chrome, Sumi, Riso, Opale; drawn with Canvas in a 20 fps TimelineView, only while the island is open |
 | 8 Clock / sky | `HomeCard.clock` (Élastique: digits spring on change; Analogique; Mini). Weather widget gets an animated sky (sun rays, drifting clouds, rain, snow, night stars) by condition |
 
@@ -36,7 +36,7 @@ flowchart LR
 - Build clean; daemon running; log shows "screenshots: watching" and "airdrop: watching Downloads"; `show-thumbnail` now 0.
 - Fake `status codex working` and `status cursor done` (Cursor payload with `conversation_id` / `workspace_roots`) created sessions with the right agent and project; test sessions ended.
 - CPU: blurred firefly halos cost ~46 % while an agent works; replaced by radial gradients at 20 fps → ~10 %.
-- Backups: ~/.cursor/hooks.json.bak-previous. Codex hooks written to ~/.codex/hooks.json (old previous notch app file stays as .bak-previous).
+- Backups: ~/.cursor/hooks.json.bak-*. Codex hooks written to ~/.codex/hooks.json (the previous file stays as a .bak-* copy).
 
 ## CPU near zero + buddy (follow-up)
 

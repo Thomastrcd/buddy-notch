@@ -3,7 +3,7 @@
 ## Context
 
 The current bar is a black rectangle that resizes with a 0.12–0.28 s ease, emoji chips and grey text. It looks cheap.
-Target: the *format* of notch apps : an island that grows out of the notch, live
+Target: the *format* of notch apps: an island that grows out of the notch, live
 agent status, an orange "waiting" state, and answering the permission from the bubble.
 Own implementation and visuals only: no third-party assets, names, icons or copied layouts.
 
