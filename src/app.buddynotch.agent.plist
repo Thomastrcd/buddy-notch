@@ -23,8 +23,8 @@
     <key>LimitLoadToSessionType</key>
     <string>Aqua</string>
     <key>StandardOutPath</key>
-    <string>/tmp/buddy-notch.log</string>
+    <string>__HOME__/Library/Logs/BuddyNotch/buddy-notch.log</string>
     <key>StandardErrorPath</key>
-    <string>/tmp/buddy-notch.log</string>
+    <string>__HOME__/Library/Logs/BuddyNotch/buddy-notch.log</string>
 </dict>
 </plist>

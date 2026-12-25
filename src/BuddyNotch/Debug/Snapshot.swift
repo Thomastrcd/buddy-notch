@@ -31,7 +31,7 @@ import QuickLookThumbnailing
         r.scale = 2
         if let img = r.nsImage, let tiff = img.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
            let png = rep.representation(using: .png, properties: [:]) {
-            try? png.write(to: URL(fileURLWithPath: "/tmp/notch-snap-\(i).png"))
+            writeDebugPNG(png, "notch-snap-\(i).png")
         }
     }
     m.pageIndex = keep
@@ -39,7 +39,7 @@ import QuickLookThumbnailing
     notchLog("snapshot written")
 }
 
-/// Debug: every registered widget in every look, one row per widget → /tmp/notch-widgets.png.
+/// Debug: every registered widget in every look, one row per widget → ~/.buddy-notch/run/notch-widgets.png.
 @MainActor func widgetGallery(_ m: IslandModel) {
     let view = VStack(alignment: .leading, spacing: 10) {
         // Every sky condition, to judge the weather animation.
@@ -64,6 +64,6 @@ import QuickLookThumbnailing
     r.scale = 2
     if let img = r.nsImage, let tiff = img.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
        let png = rep.representation(using: .png, properties: [:]) {
-        try? png.write(to: URL(fileURLWithPath: "/tmp/notch-widgets.png"))
+        writeDebugPNG(png, "notch-widgets.png")
     }
 }

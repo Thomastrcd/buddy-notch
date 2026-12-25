@@ -22,7 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_: Notification) {
         // Single-instance lock
-        let lk = open("/tmp/buddy-notch.lock", O_CREAT | O_RDWR, mode_t(0o600))
+        let lk = open(kRunDir + "/buddy-notch.lock", O_CREAT | O_RDWR | O_NOFOLLOW, mode_t(0o600))
         guard lk >= 0, flock(lk, LOCK_EX | LOCK_NB) == 0 else { exit(0) }
 
         let mt = NotchController.metrics(notchedScreen())
@@ -43,7 +43,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             // Turned off in settings: the agent asks in its own UI.
             if !self.model.on(req.questions == nil ? .permissions : .questions) { respond([:]); return }
-            if self.model.on(.autoApprove) && self.model.trusted.contains(req.session) && req.questions == nil {
+            // MCP / other tools act outside the machine (mail, payments…): always asked, even when trusted.
+            let external = req.title.hasPrefix("Claude veut utiliser")
+            if self.model.on(.autoApprove) && self.model.trusted.contains(req.session) && req.questions == nil && !external {
                 // Trusted session: risky commands never get here (filtered before), so allow now.
                 notchLog("auto-approve \(req.agent) session=\(req.session) \(req.cmd.prefix(80))")
                 respond(["behavior": "allow"])

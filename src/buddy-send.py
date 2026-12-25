@@ -2,7 +2,7 @@
 """IPC helper: inject 'mode' into payload and talk to Buddy Notch socket."""
 import json, os, socket, sys
 
-SOCK = os.environ.get("BUDDY_SOCK", "/tmp/buddy-notch.sock")
+SOCK = os.environ.get("BUDDY_SOCK", os.path.join(os.path.dirname(os.path.abspath(__file__)), "run", "buddy-notch.sock"))
 mode = sys.argv[1] if len(sys.argv) > 1 else "show"
 
 try:

@@ -1,6 +1,6 @@
 #!/bin/bash
-SOCK="/tmp/buddy-notch.sock"
 DIR="$(cd "$(dirname "$0")" && pwd)"
+SOCK="${BUDDY_SOCK:-$DIR/run/buddy-notch.sock}"
 SEND="$DIR/buddy-send.py"
 MODE="${1:-show}"
 

@@ -38,11 +38,15 @@ final class SocketServer {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(serverFD, $0, size) }
         }
         guard bound == 0, listen(serverFD, 8) == 0 else { return }
+        chmod(kSocket, 0o600)
 
         source = DispatchSource.makeReadSource(fileDescriptor: serverFD, queue: .global())
         source?.setEventHandler { [weak self] in
             let fd = accept(self?.serverFD ?? -1, nil, nil)
             guard fd >= 0 else { return }
+            // Only processes of this user may talk to the notch (answers permissions!).
+            var uid: uid_t = 0, gid: gid_t = 0
+            guard getpeereid(fd, &uid, &gid) == 0, uid == getuid() else { close(fd); return }
             DispatchQueue.global().async { self?.handle(fd) }
         }
         source?.resume()
@@ -97,7 +101,7 @@ final class SocketServer {
             DispatchQueue.main.async { [weak self] in self?.onClose?() }
             close(fd)
 
-        case "snapshot":   // debug: render the home of each page to /tmp/notch-snap-N.png
+        case "snapshot":   // debug: render the home of each page to ~/.buddy-notch/run/notch-snap-N.png
             DispatchQueue.main.async { [weak self] in self?.onSnapshot?() }
             close(fd)
 
@@ -169,6 +173,7 @@ final class SocketServer {
             // MCP and other tools: name + compact JSON of the arguments.
             let args = (try? JSONSerialization.data(withJSONObject: input, options: [.sortedKeys]))
                 .flatMap { String(data: $0, encoding: .utf8) } ?? ""
+            if isRisky(args) { return nil }          // check everything, not only the shown part
             let name = tool.hasPrefix("mcp__") ? tool.split(separator: "_").filter { !$0.isEmpty }.dropFirst().joined(separator: " · ") : tool
             text = args.count > 400 ? String(args.prefix(400)) + "…" : args
             title = "Claude veut utiliser \(name)"

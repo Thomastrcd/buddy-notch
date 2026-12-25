@@ -24,7 +24,8 @@ if security find-identity -p codesigning | grep -q "Encoche Dev"; then
 fi
 echo "built build/buddy-notch, build/buddy-fan-helper"
 if [ "${1:-}" = "--install" ]; then
-    mkdir -p ~/.buddy-notch/icons
+    mkdir -p ~/.buddy-notch/icons ~/.buddy-notch/run ~/Library/Logs/BuddyNotch
+    chmod 700 ~/.buddy-notch ~/.buddy-notch/run   # private: socket, secrets, debug captures
     # Copy under a temporary name, then rename over the old binary: a fresh file the kernel has
     # never seen. Overwriting in place gets the new process killed (OS_REASON_CODESIGNING).
     cp build/buddy-notch ~/.buddy-notch/.buddy-notch.new

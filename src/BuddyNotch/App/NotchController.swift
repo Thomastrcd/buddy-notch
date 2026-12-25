@@ -262,7 +262,7 @@ final class NotchController {
                     guard let v = self.panel.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return }
                     v.cacheDisplay(in: v.bounds, to: rep)
                     if let png = rep.representation(using: .png, properties: [:]) {
-                        try? png.write(to: URL(fileURLWithPath: "/tmp/notch-win-\(st.2).png"))
+                        writeDebugPNG(png, "notch-win-\(st.2).png")
                     }
                 }
             }

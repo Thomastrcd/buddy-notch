@@ -55,7 +55,7 @@ Optional secrets live in `~/.buddy-notch/secrets.json` (mode 600):
 
 ```mermaid
 flowchart LR
-    Agents[Agent hooks] -->|hook.sh → buddy-send.py| Sock[/tmp/buddy-notch.sock/]
+    Agents[Agent hooks] -->|hook.sh → buddy-send.py| Sock[/~/.buddy-notch/run/buddy-notch.sock/]
     Sock --> Server[SocketServer]
     Server --> Model[IslandModel]
     Services[Services: music, weather, keys, dictation…] --> Model
@@ -85,6 +85,6 @@ Design notes and history are in [`plans/`](plans/).
 ## Debug
 
 ```bash
-tail -f /tmp/buddy-notch.log
-echo '{}' | python3 ~/.buddy-notch/buddy-send.py snapshot   # renders every page to /tmp/notch-snap-N.png and the real window to /tmp/notch-win-*.png
+tail -f ~/Library/Logs/BuddyNotch/buddy-notch.log
+echo '{}' | python3 ~/.buddy-notch/buddy-send.py snapshot   # renders every page to ~/.buddy-notch/run/notch-snap-N.png and the real window to ~/.buddy-notch/run/notch-win-*.png
 ```
