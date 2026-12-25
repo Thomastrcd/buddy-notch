@@ -26,7 +26,7 @@ enum ServiceRegistry {
         ClockService.self, MeetingService.self, ScreenshotService.self, SystemKeysService.self, NoticeService.self,
         YazioService.self, GitHubService.self, HevyService.self, MusicService.self, WeatherService.self,
         CalendarService.self, ClipboardService.self, SystemLevelService.self, PowerService.self, RemindersService.self,
-        DictationService.self,
+        DictationService.self, DevicesService.self, StocksService.self, SystemMonitorService.self,
     ]
     /// Creates and starts every service; the caller keeps the array alive.
     static func startAll(_ model: IslandModel) -> [NotchService] {
