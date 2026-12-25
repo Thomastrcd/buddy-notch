@@ -24,6 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Single-instance lock
         let lk = open(kRunDir + "/buddy-notch.lock", O_CREAT | O_RDWR | O_NOFOLLOW, mode_t(0o600))
         guard lk >= 0, flock(lk, LOCK_EX | LOCK_NB) == 0 else { exit(0) }
+        AppInstall.syncScripts()
+        AppInstall.firstLaunch()
 
         let mt = NotchController.metrics(notchedScreen())
         model = IslandModel(notchW: mt.w, notchH: mt.h)

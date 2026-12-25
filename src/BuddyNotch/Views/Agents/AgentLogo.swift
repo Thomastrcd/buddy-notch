@@ -31,7 +31,7 @@ enum AgentIcons {
         return nil
     }()
     static let copilot: NSImage? = {
-        let path = NSString(string: "~/.buddy-notch/icons/copilot.svg").expandingTildeInPath
+        let path = AppInstall.resource("icons/copilot.svg")
         let img = NSImage(contentsOfFile: path)
         img?.isTemplate = true
         return img

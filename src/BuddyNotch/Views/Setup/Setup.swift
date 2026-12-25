@@ -25,7 +25,8 @@ struct SetupItem: Identifiable {
     let action: () -> Void
 
     static func all(_ m: IslandModel) -> [SetupItem] {
-        let binary = URL(fileURLWithPath: NSHomeDirectory() + "/.buddy-notch/buddy-notch")
+        let binary = AppInstall.appURL
+        let who = AppInstall.isBundle ? "Buddy Notch" : "buddy-notch"
         func pane(_ anchor: String, reveal: Bool) -> () -> Void {
             {
                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)")!)
@@ -34,39 +35,58 @@ struct SetupItem: Identifiable {
         }
         let cal = EKEventStore.authorizationStatus(for: .event) == .fullAccess
         let rem = EKEventStore.authorizationStatus(for: .reminder) == .fullAccess
-        return [
+        let agentsMissing = HookInstaller.missing
+        let uses: (String) -> Bool = { w in m.pages.contains { $0.widgets.contains { $0 == w || $0.hasPrefix(w + ".") } } }
+        var items: [SetupItem] = []
+        if !HookInstaller.present.isEmpty {
+            items.append(SetupItem(id: "hooks", symbol: "sparkles", title: "Brancher tes agents IA",
+                      why: "Pour voir \(HookInstaller.present.map(\.name).joined(separator: ", ")) travailler dans l'encoche et répondre à leurs demandes.",
+                      steps: agentsMissing.isEmpty ? "Tout est branché."
+                          : "Un clic : ajoute les hooks de Buddy Notch à \(agentsMissing.map(\.name).joined(separator: ", ")) (tes autres réglages restent intacts, une copie est gardée).",
+                      done: agentsMissing.isEmpty, button: "Brancher", action: {
+                          let done = HookInstaller.connectAll()
+                          if !done.isEmpty { m.showLevel(LevelHUD(kind: .shelf, value: 1, muted: false, label: "Agents branchés"), duration: 1.5) }
+                      }))
+        }
+        if AppInstall.isBundle {
+            items.append(SetupItem(id: "login", symbol: "power", title: "Lancer à l'ouverture de session",
+                      why: "Pour que l'encoche soit là dès que tu allumes le Mac.",
+                      steps: "Un clic. Modifiable dans Réglages Système → Général → Ouverture.",
+                      done: AppInstall.loginItemOn, button: "Activer", action: { AppInstall.setLoginItem(true) }))
+        }
+        return items + [
             SetupItem(id: "fda", symbol: "bell.badge.fill", title: "Notifications des apps",
                       why: "Pour afficher tes notifications (Messages, Mail…) dans l'encoche.",
-                      steps: "Accès complet au disque → « + » → choisis buddy-notch (déjà sélectionné dans le Finder) → active-le.",
+                      steps: "Accès complet au disque → « + » → choisis \(who) (déjà sélectionné dans le Finder) → active-le.",
                       done: !m.noticeNeedsAccess, button: "Ouvrir le réglage", action: pane("Privacy_AllFiles", reveal: true)),
             SetupItem(id: "input", symbol: "keyboard.fill", title: "Touches son et luminosité",
                       why: "Pour afficher le volume et la luminosité quand tu appuies sur les touches.",
-                      steps: "Surveillance de l'entrée → « + » → buddy-notch → active-le. L'encoche se relance seule.",
+                      steps: "Surveillance de l'entrée → « + » → \(who) → active-le. L'encoche se relance seule.",
                       done: CGPreflightListenEventAccess(), button: "Ouvrir le réglage", action: pane("Privacy_ListenEvent", reveal: true)),
             SetupItem(id: "hud", symbol: "speaker.wave.2.fill", title: "Masquer le volume / luminosité d'Apple",
                       why: "Pour que seule l'encoche s'affiche quand tu changes le son ou la luminosité.",
-                      steps: "Ignorer les protections du système et des apps → « + » → Demandés récemment → buddy-notch → active-le. L'encoche prend le relais toute seule.",
+                      steps: "Ignorer les protections du système et des apps → « + » → Demandés récemment → \(who) → active-le. L'encoche prend le relais toute seule.",
                       done: AXIsProcessTrusted(), button: "Ouvrir le réglage", action: pane("Privacy", reveal: true)),
             SetupItem(id: "dict", symbol: "mic.fill", title: "Dictée",
                       why: "Maintiens ⌥ droite, parle, relâche : le texte s'écrit là où est ton curseur. Tout reste sur le Mac.",
                       steps: DictationService.canAsk ? "Un clic : autorise le micro puis la reconnaissance vocale."
-                                                     : "Micro et Reconnaissance vocale → active buddy-notch dans les deux listes.",
+                                                     : "Micro et Reconnaissance vocale → active \(who) dans les deux listes.",
                       done: DictationService.micGranted && DictationService.speechGranted, button: "Autoriser",
                       action: DictationService.canAsk ? { DictationService.askAccess() }
                                                       : pane(DictationService.micGranted ? "Privacy_SpeechRecognition" : "Privacy_Microphone", reveal: false)),
             SetupItem(id: "cal", symbol: "calendar", title: "Calendrier et rappels",
                       why: "Pour l'agenda, les réunions et le widget Rappels.",
-                      steps: "Calendriers et Rappels → active buddy-notch dans les deux listes.",
+                      steps: "Calendriers et Rappels → active \(who) dans les deux listes.",
                       done: cal && rem, button: "Ouvrir le réglage", action: pane(cal ? "Privacy_Reminders" : "Privacy_Calendars", reveal: false)),
             SetupItem(id: "yazio", symbol: "fork.knife", title: "YAZIO",
                       why: "Calories et macros du jour dans le widget YAZIO.",
                       steps: "Un clic : utilise les identifiants du MCP YAZIO de Claude Desktop.",
-                      done: m.yazioState == .ok, button: m.yazioCanImport ? "Connecter" : "Ouvrir le widget",
+                      done: m.yazioState == .ok || !uses("yazio"), button: m.yazioCanImport ? "Connecter" : "Ouvrir le widget",
                       action: { if m.yazioCanImport { m.yazioImport?() } else { m.showSetup = false; m.detail = .yazio } }),
             SetupItem(id: "hevy", symbol: "dumbbell.fill", title: "Hevy",
                       why: "Tes séances dans le widget Hevy.",
                       steps: "Automatique si le MCP Hevy de Claude Desktop a une clé ; sinon colle ta clé d'API.",
-                      done: m.hevyState == .ok, button: "Ouvrir le widget", action: { m.showSetup = false; m.detail = .hevy }),
+                      done: m.hevyState == .ok || !uses("hevy"), button: "Ouvrir le widget", action: { m.showSetup = false; m.detail = .hevy }),
         ]
     }
     static func missing(_ m: IslandModel) -> Int { all(m).filter { !$0.done }.count }

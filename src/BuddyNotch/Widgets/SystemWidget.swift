@@ -103,7 +103,7 @@ enum FanControl {
 
     // The scripts live in the app (not in a user-writable file) since they run as root.
     private static func installScript() -> String {
-        let helper = NSHomeDirectory() + "/.buddy-notch/buddy-fan-helper"
+        let helper = AppInstall.resource("buddy-fan-helper")
         return """
         set -e
         launchctl bootout system/\(label) 2>/dev/null || true
