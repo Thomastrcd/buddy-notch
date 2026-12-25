@@ -359,6 +359,11 @@ final class IslandModel: ObservableObject {
     /// Dictation (hold right ⌥): the pill is shown while `dictating`; live text and waveform live apart.
     @Published var dictating = false
     let dictationState = DictationState()
+    /// Weather place: a city name, or "" = the Mac's location (Location Services), else the IP guess.
+    @Published var weatherCity = defaults.string(forKey: "weatherCity") ?? "" {
+        didSet { Self.defaults.set(weatherCity, forKey: "weatherCity") }
+    }
+    var weatherReload: (() -> Void)?
     /// Dictation language (locale id); "" = the Mac's language.
     @Published var dictationLocale = defaults.string(forKey: "dictationLocale") ?? "" {
         didSet { Self.defaults.set(dictationLocale, forKey: "dictationLocale") }

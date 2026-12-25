@@ -1,3 +1,4 @@
+import CoreLocation
 import AppKit
 import SwiftUI
 import CoreAudio
@@ -13,18 +14,63 @@ import Foundation
 import SQLite3
 import QuickLookThumbnailing
 
+/// The Mac's position (Location Services), asked once; nil until granted.
+final class LocationProvider: NSObject, CLLocationManagerDelegate {
+    private let manager = CLLocationManager()
+    private(set) var coordinate: CLLocationCoordinate2D?
+    var onUpdate: (() -> Void)?
+    override init() {
+        super.init()
+        manager.delegate = self
+        manager.desiredAccuracy = kCLLocationAccuracyKilometer
+    }
+    func request() {
+        switch manager.authorizationStatus {
+        case .notDetermined: manager.requestWhenInUseAuthorization()
+        case .authorizedAlways, .authorized: manager.requestLocation()
+        default: break
+        }
+    }
+    func locationManagerDidChangeAuthorization(_ m: CLLocationManager) {
+        if m.authorizationStatus == .authorizedAlways || m.authorizationStatus == .authorized { m.requestLocation() }
+    }
+    func locationManager(_ m: CLLocationManager, didUpdateLocations l: [CLLocation]) {
+        guard let c = l.last?.coordinate else { return }
+        let changed = coordinate.map { abs($0.latitude - c.latitude) + abs($0.longitude - c.longitude) > 0.05 } ?? true
+        coordinate = c
+        if changed { onUpdate?() }
+    }
+    func locationManager(_ m: CLLocationManager, didFailWithError e: Error) { notchLog("location: \(e.localizedDescription)") }
+}
+
 final class WeatherService: NotchService {
     private let model: IslandModel
+    private let location = LocationProvider()
     init(model: IslandModel) { self.model = model }
 
     func start() {
+        model.weatherReload = { [weak self] in self?.fetch() }
+        location.onUpdate = { [weak self] in self?.fetch() }
+        if model.weatherCity.isEmpty { location.request() }
         fetch()
-        Timer.scheduledTimer(withTimeInterval: 1_800, repeats: true) { [weak self] _ in self?.fetch() }
+        Timer.scheduledTimer(withTimeInterval: 1_800, repeats: true) { [weak self] _ in
+            if self?.model.weatherCity.isEmpty == true { self?.location.request() }
+            self?.fetch()
+        }
+    }
+
+    /// wttr.in place: the chosen city, else the Mac's coordinates, else "" (wttr.in guesses from the IP).
+    private var place: String {
+        let city = model.weatherCity.trimmingCharacters(in: .whitespaces)
+        if !city.isEmpty { return city.replacingOccurrences(of: " ", with: "+").addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? "" }
+        if let c = location.coordinate { return String(format: "%.3f,%.3f", c.latitude, c.longitude) }
+        return ""
     }
 
     private func fetch() {
+        notchLog("weather: place=\(place.isEmpty ? "(IP)" : place)")
         fetchDetail()
-        guard let url = URL(string: "https://wttr.in/?format=%t|%C") else { return }
+        guard let url = URL(string: "https://wttr.in/\(place)?format=%t|%C") else { return }
         URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
             guard let s = data.flatMap({ String(data: $0, encoding: .utf8) })?
                     .trimmingCharacters(in: .whitespacesAndNewlines) else { return }
@@ -38,7 +84,7 @@ final class WeatherService: NotchService {
 
     /// Full forecast for the detail page (wttr.in JSON, French descriptions).
     private func fetchDetail() {
-        guard let url = URL(string: "https://wttr.in/?format=j1&lang=fr") else { return }
+        guard let url = URL(string: "https://wttr.in/\(place)?format=j1&lang=fr") else { return }
         URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
             guard let data, let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
             func str(_ o: Any?) -> String { (o as? String) ?? "" }

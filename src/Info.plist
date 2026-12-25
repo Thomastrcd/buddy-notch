@@ -14,6 +14,10 @@
     <string>L'encoche affiche ton prochain événement.</string>
     <key>NSRemindersFullAccessUsageDescription</key>
     <string>L'encoche affiche tes rappels et te permet de les cocher.</string>
+    <key>NSLocationUsageDescription</key>
+    <string>La météo de l'encoche utilise la position du Mac.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>La météo de l'encoche utilise la position du Mac.</string>
     <key>NSMicrophoneUsageDescription</key>
     <string>L'encoche écoute ta voix pendant la dictée (⌥ droite maintenue).</string>
     <key>NSSpeechRecognitionUsageDescription</key>

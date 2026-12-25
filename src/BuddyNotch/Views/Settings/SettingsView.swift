@@ -58,6 +58,12 @@ struct SettingsView: View {
                     }
                 }
             }
+            Section("Météo") {
+                TextField("Ville", text: $m.weatherCity, prompt: Text("Vide = position du Mac"))
+                    .onSubmit { m.weatherReload?() }
+                Text("Une ville (« Paris », « Lyon ») ou vide pour utiliser la position du Mac (Service de localisation).")
+                    .font(.caption).foregroundColor(.secondary)
+            }
             Section("Dictée") {
                 Picker("Langue", selection: $m.dictationLocale) {
                     ForEach(DictationService.languages, id: \.id) { Text($0.title).tag($0.id) }
