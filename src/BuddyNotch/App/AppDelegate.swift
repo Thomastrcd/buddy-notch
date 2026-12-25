@@ -62,6 +62,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             notchLog("show copilot msg=\(msg.prefix(80))")
             self?.model.agentEvent(agent: "copilot", state: "attention", session: "copilot", cwd: "", message: msg)
         }
+        server.onDocShots = { [weak self] in
+            guard let m = self?.model else { return }
+            MainActor.assumeIsolated { DocShots.render(notchW: m.notchW, notchH: m.notchH) }
+        }
         server.onSnapshot = { [weak self] in
             if let m = self?.model { MainActor.assumeIsolated { notchSnapshot(m) } }
             self?.controller.debugCapture()

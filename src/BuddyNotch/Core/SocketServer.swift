@@ -18,6 +18,7 @@ final class SocketServer {
     var onShow:  ((String) -> Void)?
     var onClose: (() -> Void)?
     var onSnapshot: (() -> Void)?
+    var onDocShots: (() -> Void)?
     var onStatus: ((_ agent: String, _ state: String, _ session: String, _ cwd: String, _ message: String, _ event: String) -> Void)?
 
     private var serverFD: Int32 = -1
@@ -103,6 +104,10 @@ final class SocketServer {
 
         case "snapshot":   // debug: render the home of each page to ~/.buddy-notch/run/notch-snap-N.png
             DispatchQueue.main.async { [weak self] in self?.onSnapshot?() }
+            close(fd)
+
+        case "docshots":   // docs: demo-data screenshots to ~/.buddy-notch/run/docshots
+            DispatchQueue.main.async { [weak self] in self?.onDocShots?() }
             close(fd)
 
         case "status":

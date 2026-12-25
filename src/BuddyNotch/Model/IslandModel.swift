@@ -29,7 +29,8 @@ final class IslandModel: ObservableObject {
     /// false on a screen without a notch: the island hangs under the menu bar as a capsule.
     @Published var hasNotch = true
     var topInset: CGFloat { hasNotch ? 0 : notchH + 6 }
-    static let defaults = UserDefaults(suiteName: "local.buddy-notch") ?? .standard
+    /// Settings store. Swapped for a throwaway suite while the docs demo renders (never touches real pages).
+    static var defaults = UserDefaults(suiteName: "local.buddy-notch") ?? .standard
     @Published var openMode: OpenMode = OpenMode(rawValue: defaults.string(forKey: "openMode") ?? "") ?? .instant {
         didSet { Self.defaults.set(openMode.rawValue, forKey: "openMode") }
     }

@@ -16,20 +16,22 @@ import QuickLookThumbnailing
 /// One dot per agent session: white pulse = working, orange pulse = needs you, green = done.
 /// Agent logos: Claude's app icon (read from macOS at runtime), Copilot's octicon (MIT, ~/.buddy-notch/icons).
 enum AgentIcons {
-    static let claude: NSImage? = {
-        let path = "/Applications/Claude.app"
-        return FileManager.default.fileExists(atPath: path) ? NSWorkspace.shared.icon(forFile: path) : nil
-    }()
-    static let cursor: NSImage? = {
-        let path = "/Applications/Cursor.app"
-        return FileManager.default.fileExists(atPath: path) ? NSWorkspace.shared.icon(forFile: path) : nil
-    }()
-    static let codex: NSImage? = {
-        for path in ["/Applications/Codex.app", "/Applications/ChatGPT.app"] where FileManager.default.fileExists(atPath: path) {
-            return NSWorkspace.shared.icon(forFile: path)
-        }
-        return nil
-    }()
+    /// App icon flattened to a plain 128 px bitmap (workspace icons are lazy multi-rep images that offscreen renders mishandle).
+    private static func appIcon(_ paths: [String]) -> NSImage? {
+        guard let path = paths.first(where: { FileManager.default.fileExists(atPath: $0) }) else { return nil }
+        let icon = NSWorkspace.shared.icon(forFile: path)
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 128, pixelsHigh: 128, bitsPerSample: 8, samplesPerPixel: 4,
+                                         hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return icon }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        icon.draw(in: NSRect(x: 0, y: 0, width: 128, height: 128))
+        NSGraphicsContext.restoreGraphicsState()
+        let img = NSImage(size: NSSize(width: 128, height: 128)); img.addRepresentation(rep)
+        return img
+    }
+    static let claude = appIcon(["/Applications/Claude.app"])
+    static let cursor = appIcon(["/Applications/Cursor.app"])
+    static let codex = appIcon(["/Applications/Codex.app", "/Applications/ChatGPT.app"])
     static let copilot: NSImage? = {
         let path = AppInstall.resource("icons/copilot.svg")
         let img = NSImage(contentsOfFile: path)

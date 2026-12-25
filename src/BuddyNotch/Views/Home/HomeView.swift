@@ -48,7 +48,7 @@ struct HomeView: View {
 
     /// One page: a native horizontal scroll (inertia, correct clipping); its edges hand over to page swipes.
     private func pageRow(_ index: Int, _ cards: [HomeWidget], width: CGFloat) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        MaybeScroll {
             HStack(spacing: 10) {
                 ForEach(cards) { card in
                     cardView(card)
@@ -139,4 +139,24 @@ struct HomeView: View {
     }
 
     func cardView(_ w: HomeWidget) -> some View { WidgetView(m: m, widget: w) }
+}
+
+/// Offscreen renders (docs screenshots) can't draw ScrollView content: lay the row out plainly there.
+struct DocRenderKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    var docRender: Bool { get { self[DocRenderKey.self] } set { self[DocRenderKey.self] = newValue } }
+}
+struct MaybeScroll<Content: View>: View {
+    @Environment(\.docRender) var doc
+    let axis: Axis.Set
+    let content: Content
+    init(_ axis: Axis.Set = .horizontal, @ViewBuilder _ content: () -> Content) { self.axis = axis; self.content = content() }
+    var body: some View {
+        if doc {
+            content.fixedSize(horizontal: axis == .horizontal, vertical: false)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).clipped()
+        } else {
+            ScrollView(axis, showsIndicators: false) { content }
+        }
+    }
 }

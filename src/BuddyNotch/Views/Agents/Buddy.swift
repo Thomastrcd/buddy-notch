@@ -13,7 +13,7 @@ import Foundation
 import SQLite3
 import QuickLookThumbnailing
 
-/// (Legacy SwiftUI firefly, unused.) Lumi: a firefly per agent session. White and busy while working, orange when it needs you,
+/// SwiftUI firefly, used for offscreen renders (docs) where CALayer views can't be drawn. Lumi: a firefly per agent session. White and busy while working, orange when it needs you,
 /// green and calm when done. Together they dance; the one waiting steps out of the line.
 struct Firefly: View {
     let state: AgentState
@@ -54,6 +54,7 @@ struct Firefly: View {
 }
 
 struct LumiRow: View {
+    @Environment(\.docRender) var doc
     let sessions: [AgentSession]
     var size: CGFloat = 11
     var showLogos = false
@@ -71,7 +72,15 @@ struct LumiRow: View {
     var body: some View {
         let buddies = Self.buddies(sessions)
         VStack(spacing: 1) {
-            LumiLayers(buddies: buddies, size: size)
+            Group {
+                if doc {
+                    HStack(spacing: size * 0.6) {
+                        ForEach(Array(buddies.enumerated()), id: \.offset) { i, b in Firefly(state: b.state, size: size, t: 0.3, phase: Double(i)) }
+                    }
+                } else {
+                    LumiLayers(buddies: buddies, size: size)
+                }
+            }
                 .frame(width: max(size * 4.6, CGFloat(buddies.count) * size * 2.2), height: size * 2.2)
             if showLogos {
                 HStack(spacing: size * 0.8) { ForEach(buddies, id: \.agent) { b in AgentLogo(agent: b.agent, size: size * 0.9) } }

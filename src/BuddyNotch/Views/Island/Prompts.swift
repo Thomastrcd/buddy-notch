@@ -122,7 +122,7 @@ struct PermissionView: View {
                     }
                 }
 
-                ScrollView {
+                MaybeScroll(.vertical) {
                     Text(r.cmd).font(.system(size: 12, design: .monospaced)).foregroundColor(.white)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
