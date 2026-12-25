@@ -29,10 +29,14 @@ struct SetupItem: Identifiable {
         let who = AppInstall.isBundle ? "Buddy Notch" : "buddy-notch"
         func pane(_ anchor: String, reveal: Bool) -> () -> Void {
             {
-                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)")!)
+                // Finder first, then Settings on top: the list to fix stays in front, the app ready to drag.
                 if reveal { NSWorkspace.shared.activateFileViewerSelecting([binary]) }
+                DispatchQueue.main.asyncAfter(deadline: .now() + (reveal ? 0.5 : 0)) {
+                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?\(anchor)")!)
+                }
             }
         }
+        let n = SettingsNames.self
         let cal = EKEventStore.authorizationStatus(for: .event) == .fullAccess
         let rem = EKEventStore.authorizationStatus(for: .reminder) == .fullAccess
         let agentsMissing = HookInstaller.missing
@@ -57,26 +61,26 @@ struct SetupItem: Identifiable {
         return items + [
             SetupItem(id: "fda", symbol: "bell.badge.fill", title: "Notifications des apps",
                       why: "Pour afficher tes notifications (Messages, Mail…) dans l'encoche.",
-                      steps: "Accès complet au disque → « + » → choisis \(who) (déjà sélectionné dans le Finder) → active-le.",
+                      steps: "\(n.get("ALL_FILES", "Full Disk Access")) → « + » → choisis \(who) (déjà sélectionné dans le Finder) → active-le.",
                       done: !m.noticeNeedsAccess, button: "Ouvrir le réglage", action: pane("Privacy_AllFiles", reveal: true)),
             SetupItem(id: "input", symbol: "keyboard.fill", title: "Touches son et luminosité",
                       why: "Pour afficher le volume et la luminosité quand tu appuies sur les touches.",
-                      steps: "Surveillance de l'entrée → « + » → \(who) → active-le. L'encoche se relance seule.",
+                      steps: "\(n.get("LISTEN_EVENT", "Input Monitoring")) → « + » → \(who) → active-le. L'encoche se relance seule.",
                       done: CGPreflightListenEventAccess(), button: "Ouvrir le réglage", action: pane("Privacy_ListenEvent", reveal: true)),
             SetupItem(id: "hud", symbol: "speaker.wave.2.fill", title: "Masquer le volume / luminosité d'Apple",
                       why: "Pour que seule l'encoche s'affiche quand tu changes le son ou la luminosité.",
-                      steps: "Ignorer les protections du système et des apps → « + » → Demandés récemment → \(who) → active-le. L'encoche prend le relais toute seule.",
-                      done: AXIsProcessTrusted(), button: "Ouvrir le réglage", action: pane("Privacy", reveal: true)),
+                      steps: "\(n.get("ACCESSIBILITY", "Accessibility")) → « + » → \(n.get("ACCESSIBILITY_ADD_MENU_RECENTLY_REQUESTED", "Recently Requested")) → \(who) → active-le. L'encoche prend le relais toute seule.",
+                      done: AXIsProcessTrusted(), button: "Ouvrir le réglage", action: pane("Privacy_Accessibility", reveal: true)),
             SetupItem(id: "dict", symbol: "mic.fill", title: "Dictée",
                       why: "Maintiens ⌥ droite, parle, relâche : le texte s'écrit là où est ton curseur. Tout reste sur le Mac.",
                       steps: DictationService.canAsk ? "Un clic : autorise le micro puis la reconnaissance vocale."
-                                                     : "Micro et Reconnaissance vocale → active \(who) dans les deux listes.",
+                                                     : "\(n.get("MICROPHONE", "Microphone")) et \(n.get("SPEECH_RECOGNITION", "Speech Recognition")) → active \(who) dans les deux listes.",
                       done: DictationService.micGranted && DictationService.speechGranted, button: "Autoriser",
                       action: DictationService.canAsk ? { DictationService.askAccess() }
                                                       : pane(DictationService.micGranted ? "Privacy_SpeechRecognition" : "Privacy_Microphone", reveal: false)),
             SetupItem(id: "cal", symbol: "calendar", title: "Calendrier et rappels",
                       why: "Pour l'agenda, les réunions et le widget Rappels.",
-                      steps: "Calendriers et Rappels → active \(who) dans les deux listes.",
+                      steps: "\(n.get("CALENDARS", "Calendars")) et \(n.get("REMINDERS", "Reminders")) → active \(who) dans les deux listes.",
                       done: cal && rem, button: "Ouvrir le réglage", action: pane(cal ? "Privacy_Reminders" : "Privacy_Calendars", reveal: false)),
             SetupItem(id: "yazio", symbol: "fork.knife", title: "YAZIO",
                       why: "Calories et macros du jour dans le widget YAZIO.",
@@ -127,4 +131,16 @@ struct SetupList: View {
             }
         }
     }
+}
+
+/// Names of the Privacy & Security lists exactly as System Settings shows them, in the Mac's language
+/// (read from the Settings extension, so they follow renames such as Accessibility → "System & App Protection Override").
+enum SettingsNames {
+    private static let table: [String: String] = {
+        let url = URL(fileURLWithPath: "/System/Library/ExtensionKit/Extensions/SecurityPrivacyExtension.appex/Contents/Resources/Localizable.loctable")
+        guard let all = NSDictionary(contentsOf: url) as? [String: [String: Any]] else { return [:] }
+        let lang = Bundle.preferredLocalizations(from: Array(all.keys), forPreferences: Locale.preferredLanguages).first ?? "en"
+        return (all[lang] ?? all["en"] ?? [:]).compactMapValues { $0 as? String }
+    }()
+    static func get(_ key: String, _ fallback: String) -> String { table[key] ?? fallback }
 }
