@@ -11,3 +11,4 @@ installer-notch-copilot-v2.sh
 src/copilot-notch.swift
 src/notch-install.json
 src/notch-simple.json
+releases/
