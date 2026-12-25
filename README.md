@@ -2,6 +2,18 @@
 
 A living MacBook notch for AI coding agents. Claude Code, GitHub Copilot CLI, Codex and Cursor each get a little buddy under the camera. It walks while the agent works, jumps when it needs you and rests when it is done. Hover the notch to open an island with widgets, the clipboard, a file shelf and tools. Agent permissions and questions can be answered right from it.
 
+## Install (for friends)
+
+Needs macOS 26 or later on an Apple silicon Mac.
+
+1. Download `BuddyNotch.dmg` from the [releases](../../releases), open it and drag **Buddy Notch** into **Applications**.
+2. Open it. The app isn't notarized by Apple, so macOS blocks the first launch: go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway** (once).
+3. Hover the notch. The orange **réglages** pill opens the quick setup:
+   - **Brancher tes agents IA**: one click adds the hooks to Claude Code, Codex, Cursor and Copilot CLI (your other settings stay, a `*.buddy-backup` copy is kept).
+   - Start at login, then the macOS permissions you want (keys, calendar, dictation…).
+
+To build the app yourself: `./build.sh --app` makes `build/Buddy Notch.app` and `build/BuddyNotch.dmg`.
+
 ## Features
 
 - **Agents:**
@@ -25,7 +37,7 @@ A living MacBook notch for AI coding agents. Claude Code, GitHub Copilot CLI, Co
   - Screenshot and AirDrop cord.
 - **Dictation:** hold right ⌥, speak, release. On-device speech recognition types at the cursor, with a selectable language.
 
-## Install
+## Install (from source)
 
 Requirements: macOS 26+ on a Mac with a notch, Xcode command-line tools.
 
