@@ -336,6 +336,8 @@ final class NotchController {
         let dragPB = NSPasteboard(name: .drag)
         if !pressed {
             dragBaseline = dragPB.changeCount
+            model.draggingFromShelf = false
+            if model.dropTarget != nil { model.dropTarget = nil }
             if model.dragCard != nil || model.dragPage != nil {   // dropped outside the editor's zones
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
                     if NSEvent.pressedMouseButtons & 1 == 0 { self?.model.dragCard = nil; self?.model.dragPage = nil }
@@ -347,8 +349,10 @@ final class NotchController {
                 }
             }
         } else if dragPB.changeCount != dragBaseline, dragPB.types?.contains(.fileURL) == true {
-            let near = model.on(.shelfDrop) && mouse.y > screen.frame.maxY - 90 && abs(mouse.x - screen.frame.midX) < 320
-            if near != model.dropReady { model.dropReady = near }
+            // A file was picked up anywhere: open the drop tray right away (not for files leaving the shelf).
+            let show = model.on(.shelfDrop) && !model.draggingFromShelf
+            if show { dropClear?.invalidate(); dropClear = nil }
+            if show != model.dropReady { model.dropReady = show }
         }
 
         settleSwipe()
@@ -364,6 +368,15 @@ final class NotchController {
             if onCord && model.cordHidden { model.cordHidden = false }
             model.holdCord(onCord)   // hover unfolds; leaving folds after 0.5 s
         }
+    }
+
+    /// System share sheet under the island.
+    func share(_ urls: [URL]) {
+        guard !urls.isEmpty, let v = panel.contentView, let screen = panel.screen ?? NSScreen.main else { return }
+        let r = islandRect(screen)
+        let local = v.convert(panel.convertFromScreen(r), from: nil)
+        NSApp.activate(ignoringOtherApps: true)
+        NSSharingServicePicker(items: urls).show(relativeTo: NSRect(x: local.midX - 1, y: local.minY, width: 2, height: 2), of: v, preferredEdge: .minY)
     }
 
     func showPermission(_ req: PermissionRequest, respond: @escaping RespondFn) {

@@ -36,6 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let settings = SettingsWindow(model: model)
         settingsWindow = settings
         model.openSettings = { [weak settings] in settings?.show() }
+        model.share = { [weak self] urls in self?.controller.share(urls) }
 
         server = SocketServer()
         server.onAsk = { [weak self] req, respond in

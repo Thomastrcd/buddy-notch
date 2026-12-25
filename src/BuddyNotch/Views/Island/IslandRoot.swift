@@ -102,12 +102,7 @@ struct IslandRoot: View {
                     if m.openMode == .click, mode != .expanded, mode != .permission { m.hovering = true }
                 }
                 .onDrop(of: [.fileURL], isTargeted: nil) { providers in
-                    for p in providers {
-                        _ = p.loadObject(ofClass: NSURL.self) { obj, _ in
-                            guard let url = obj as? URL ?? (obj as? NSURL) as URL? else { return }
-                            DispatchQueue.main.async { m.addToShelf([url]) }
-                        }
-                    }
+                    loadFileURLs(providers) { m.addToShelf($0) }
                     return true
                 }
                 .contextMenu {
@@ -154,7 +149,7 @@ struct IslandRoot: View {
         case .notice:     NoticeView(m: m)
         case .dictation:  DictationView(m: m)
         case .prompter:   PrompterView(m: m).padding(.top, m.notchH + 6)
-        case .drop:       DropZoneView().padding(.top, m.notchH + 8)
+        case .drop:       DropZoneView(m: m).padding(.top, m.notchH + 8)
         case .expanded:   ExpandedView(m: m).padding(.top, m.notchH + 8)
         case .permission: PermissionView(m: m).padding(.top, m.notchH + 8)
         }

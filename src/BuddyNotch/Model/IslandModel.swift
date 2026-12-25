@@ -272,6 +272,12 @@ final class IslandModel: ObservableObject {
         didSet { Self.defaults.set(shelf.map(\.path), forKey: "shelf") }
     }
     @Published var dropReady = false
+    /// Zone under the dragged file in the drop tray (highlighted).
+    @Published var dropTarget: DropTarget?
+    /// A file is being dragged out of the shelf: don't open the drop tray for it.
+    var draggingFromShelf = false
+    /// Share sheet (Messages, Mail, Notes…) anchored on the island; set by the controller.
+    var share: (([URL]) -> Void)?
     func addToShelf(_ urls: [URL]) {
         let new = urls.filter { u in !shelf.contains(u) }
         guard !new.isEmpty else { return }
@@ -590,7 +596,7 @@ final class IslandModel: ObservableObject {
             if tab == .home && (detail != nil || showSetup) { return CGSize(width: 600, height: notchH + 280) }
             return CGSize(width: 560, height: notchH + 168)
         case .prompter:   return CGSize(width: 520, height: notchH + 104)
-        case .drop:       return CGSize(width: 440, height: notchH + 110)
+        case .drop:       return CGSize(width: 440, height: notchH + 118)
         case .permission:
             if let qs = request?.questions {
                 return CGSize(width: 600, height: notchH + 96 + CGFloat(qs.count) * 74)
