@@ -42,6 +42,14 @@ import QuickLookThumbnailing
 /// Debug: every registered widget in every look, one row per widget → /tmp/notch-widgets.png.
 @MainActor func widgetGallery(_ m: IslandModel) {
     let view = VStack(alignment: .leading, spacing: 10) {
+        // Every sky condition, to judge the weather animation.
+        HStack(spacing: 8) {
+            ForEach(["sun.max.fill", "cloud.sun.fill", "cloud.fill", "cloud.rain.fill", "cloud.bolt.rain.fill",
+                     "cloud.snow.fill", "cloud.fog.fill", "moon.stars.fill"], id: \.self) { sym in
+                SkyView(symbol: sym).frame(width: 150, height: 112)
+                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            }
+        }
         ForEach(WidgetRegistry.all, id: \.card.rawValue) { spec in
             HStack(alignment: .top, spacing: 10) {
                 ForEach(spec.looks, id: \.style) { look in spec.view(m, look.style) }
