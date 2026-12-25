@@ -78,8 +78,8 @@ struct IslandRoot: View {
 
                 ZStack(alignment: .top) {
                     if mode == .expanded && m.theme.tokens.glass {
-                        // Liquid Glass: a light veil with a bright rim; the cards carry the glass.
-                        shape.fill(LinearGradient(colors: [.black.opacity(0.30), .black.opacity(0.14)], startPoint: .top, endPoint: .bottom))
+                        // Liquid Glass: frosted, darkened glass slab (blurs what is behind) with a bright rim.
+                        Color.clear.glassEffect(.regular.tint(.black.opacity(0.38)), in: shape)
                             .overlay(shape.stroke(LinearGradient(colors: [.white.opacity(0.0), .white.opacity(0.35), .white.opacity(0.12)],
                                                                  startPoint: .top, endPoint: .bottom), lineWidth: 1))
                     } else {
