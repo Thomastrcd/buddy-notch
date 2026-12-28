@@ -222,7 +222,10 @@ final class IslandModel: ObservableObject {
     @Published var homePhoto: NSImage? = defaults.string(forKey: "homePhoto").flatMap { NSImage(contentsOfFile: $0) }
     @Published var editingHome = false
     /// iPhone-like edit mode: long press on a widget → widgets wiggle, "−" removes, "+" adds, drag reorders.
-    @Published var jiggle = false
+    @Published var jiggle = false {
+        // Edit mode swaps the row for another scroll view: carry the scroll position over.
+        didSet { if jiggle != oldValue { rowScroll = ScrollPosition(x: rowX) } }
+    }
     @Published var note: String = defaults.string(forKey: "note") ?? "" {
         didSet { Self.defaults.set(note, forKey: "note") }
     }

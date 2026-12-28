@@ -137,6 +137,9 @@ struct HomeView: View {
             .padding(.horizontal, 14)
             .padding(.top, m.jiggle ? 9 : 0)   // room for the badges above the widgets
         }
+        // Same position as the row it replaces (entering / leaving edit mode keeps where you were).
+        .scrollPosition($m.rowScroll)
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { _, x in m.rowX = x }
         .frame(height: m.jiggle ? 124 : 112)
     }
 
