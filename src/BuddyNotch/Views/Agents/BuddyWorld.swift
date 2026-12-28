@@ -497,7 +497,6 @@ extension LumiHost {
         after(d1 + dash + tip + 1.2 + hurry + dash * 0.6) {
             _ = self.walk(a, to: home, speed: 1.6)
         }
-        worldX[a.key] = home
         let d6 = Double(abs(home - inX) / (a.size * 0.9)) * 0.85 / 1.6 + 0.3
         return d1 + dash + tip + 1.2 + hurry + dash * 0.6 + d6
     }
@@ -515,12 +514,18 @@ extension LumiHost {
         // The closed island in this band's coordinates: the buddy row (left ear) and the spot just past the notch.
         let left = (wd.entry + bw * 0.7)...max(wd.entry + bw * 0.7, wd.entry + rowW - bw * 0.7)
         let rightSpot = wd.notch.upperBound + bw * 0.55 + 1
+        let rightMax = max(rightSpot, wd.notch.upperBound + IslandModel.ear - bw * 0.7)
+        let mid = (wd.notch.lowerBound + wd.notch.upperBound) / 2
+        let now = buddyLayers.mapValues { $0.presentation()?.position.x ?? $0.position.x }
+        // Pushed buddies line up side by side against the edge instead of piling up on one spot.
+        let pushedLeft = now.filter { $0.value < mid && $0.value < left.lowerBound }.sorted { $0.value < $1.value }.map(\.key)   // nearest the wall first
+        let pushedRight = now.filter { $0.value >= mid && $0.value > rightMax }.sorted { $0.value > $1.value }.map(\.key)
         for (key, layer) in buddyLayers {
-            let from = layer.presentation()?.position.x ?? layer.position.x
+            let from = now[key] ?? layer.position.x
             // Only a buddy the closing edges reach is pushed in; the others stay exactly where they are.
-            let to = from < (wd.notch.lowerBound + wd.notch.upperBound) / 2
-                ? min(max(from, left.lowerBound), left.upperBound)
-                : min(max(from, rightSpot), max(rightSpot, wd.notch.upperBound + IslandModel.ear - bw * 0.7))
+            var to = from < mid ? min(max(from, left.lowerBound), left.upperBound) : min(max(from, rightSpot), rightMax)
+            if let i = pushedLeft.firstIndex(of: key) { to = min(left.lowerBound + CGFloat(i) * bw * 0.9, left.upperBound) }
+            if let i = pushedRight.firstIndex(of: key) { to = max(rightMax - CGFloat(i) * bw * 0.9, rightSpot) }
             Self.closedX[key] = to - wd.entry
             worldX[key] = to
             guard abs(to - from) > 0.5 else { continue }

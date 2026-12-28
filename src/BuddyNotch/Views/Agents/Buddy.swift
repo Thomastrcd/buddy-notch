@@ -114,6 +114,17 @@ final class LumiHost: NSView {
     var sneak: BuddySneak? { didSet { if sneak != oldValue { rebuild() } } }
     var closing = false { didSet { if closing && !oldValue { squeeze() } } }
     var buddyLayers: [String: CALayer] = [:]
+    /// The closed island's row, read when the open island appears (one world: same spots).
+    static weak var closedHost: LumiHost?
+
+    /// Saves where each buddy actually is on screen right now (mid-walk, mid-tunnel…).
+    func snapshot() {
+        for (key, l) in buddyLayers where l.superlayer != nil {
+            let x = l.presentation()?.position.x ?? l.position.x
+            worldX[key] = x
+            if let wd = world { Self.closedX[key] = x - wd.entry }
+        }
+    }
     // World mode state, kept across rebuilds (keyed by agent).
     // The closed island's row is recreated each time the island closes: its spots live on (shared), so the
     // buddies are where they were, and the open island's world starts from them.
@@ -173,6 +184,7 @@ final class LumiHost: NSView {
     // Core Animation drops animations when the view leaves the window (island opened / closed): restart them.
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        if world != nil, window != nil, ownX.isEmpty { Self.closedHost?.snapshot() }   // just opened
         rebuild()
         NotificationCenter.default.removeObserver(self)
         if let w = window {
@@ -196,6 +208,8 @@ final class LumiHost: NSView {
 
     func rebuild() {
         guard let root = layer else { return }
+        snapshot()                            // carry on from where they really are, not where they were heading
+        if sneak != nil { Self.closedHost = self }
         root.sublayers?.forEach { $0.removeFromSuperlayer() }
         generation += 1                       // pending behaviours of the old layers stop
         if world != nil, bounds.width < 100 { return }     // not laid out yet: spots would be wrong
@@ -323,14 +337,24 @@ final class LumiHost: NSView {
                     let actor = Actor(key: b.agent, buddy: buddy, body: body, eyes: eyes, legs: [left, right],
                                       lo: 16, hi: bounds.width - 16, size: size, bw: bw, bh: bh, leg: leg)
                     actors[b.agent] = actor
-                    _ = wd
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4 + phase * 3) { [weak self] in self?.live(actor, gen) }
+                    // Under the notch (it was in the tunnel): walks out at once, to the nearer side.
+                    var wait = 0.4 + phase * 3
+                    if wd.notch.contains(x) {
+                        let out = x - wd.notch.lowerBound < wd.notch.upperBound - x ? wd.notch.lowerBound - bw : wd.notch.upperBound + bw
+                        wait = walk(actor, to: out) + 0.2
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in self?.live(actor, gen) }
                 } else {
                     // The whole row is theirs: they cross and pass each other.
                     let actor = Actor(key: b.agent, buddy: buddy, body: body, eyes: eyes, legs: [left, right],
                                       lo: roam.lowerBound, hi: roam.upperBound, size: size, bw: bw, bh: bh, leg: leg)
                     actors[b.agent] = actor
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5 + phase * 3) { [weak self] in self?.live(actor, gen) }
+                    var wait = 0.5 + phase * 3
+                    if let sn = sneak, x > roam.upperBound, x < sn.notch.upperBound {
+                        // Under the notch (it was in the tunnel): comes back to the row now.
+                        wait = walk(actor, to: roam.upperBound - .random(in: 0...bw)) + 0.2
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in self?.live(actor, gen) }
                 }
             case .attention:
                 // Jumps to get your attention.
