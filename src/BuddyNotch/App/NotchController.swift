@@ -520,8 +520,8 @@ final class NotchController {
                 let rect = islandRect(screen)
                 if panel.isKeyWindow {
                     collapseTimer?.invalidate(); collapseTimer = nil   // typing: close by click elsewhere / Esc only
-                } else if mouse.y >= notch.minY && !openTrigger.contains(mouse) {
-                    setHover(false)                          // heading for a menu bar item
+                } else if mouse.y >= notch.minY && !openTrigger.contains(mouse) && !rect.contains(mouse) {
+                    setHover(false)                          // left along the menu bar, past the island: heading for a menu item
                 } else if rect.contains(mouse) {
                     collapseTimer?.invalidate(); collapseTimer = nil
                 } else if mouse.y < rect.minY {
