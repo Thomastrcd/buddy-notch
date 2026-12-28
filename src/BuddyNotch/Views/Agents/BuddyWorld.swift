@@ -520,7 +520,7 @@ extension LumiHost {
             // Only a buddy the closing edges reach is pushed in; the others stay exactly where they are.
             let to = from < (wd.notch.lowerBound + wd.notch.upperBound) / 2
                 ? min(max(from, left.lowerBound), left.upperBound)
-                : max(min(from, rightSpot), rightSpot)
+                : min(max(from, rightSpot), max(rightSpot, wd.notch.upperBound + IslandModel.ear - bw * 0.7))
             Self.closedX[key] = to - wd.entry
             worldX[key] = to
             guard abs(to - from) > 0.5 else { continue }
@@ -537,5 +537,6 @@ extension LumiHost {
             g.mass = 1; g.stiffness = CGFloat(w0 * w0); g.damping = CGFloat(2 * 0.9 * w0)
             g.duration = g.settlingDuration
             layer.add(g, forKey: "squeeze")
+        }
     }
 }
