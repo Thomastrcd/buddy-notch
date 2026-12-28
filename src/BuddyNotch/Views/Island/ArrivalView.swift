@@ -147,7 +147,8 @@ struct ArrivalView: View {
     }
 
     private func title(_ a: Arrival, _ t: Double, _ c: Color) -> some View {
-        let e = ease(p(t, 0.85, 1.3))
+        // In with the landing, out while the buddy leaps away (the island shrinks right after).
+        let e = ease(p(t, 0.85, 1.3)) * (1 - ease(p(t, 2.15, 2.5)))
         return VStack(alignment: .leading, spacing: 3) {
             Text("\(a.name) débarque !")
                 .font(.system(size: 15, weight: .bold)).foregroundColor(.white).lineLimit(1)

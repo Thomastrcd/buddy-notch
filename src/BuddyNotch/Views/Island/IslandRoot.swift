@@ -21,6 +21,8 @@ struct IslandRoot: View {
         let size = m.size(mode)
         let s = m.shoulder(mode)
         let shape = IslandShape(bottomRadius: m.bottomRadius(mode), shoulder: s, roundTop: false)
+        // Launch animation → closed island: the buddy sits where its walker appears, so crossfade in place.
+        let soft = mode == .arrival || m.afterArrival
 
         // Clock-driven glow (no @State): pulses only while a permission waits.
         let perm = mode == .permission
@@ -89,7 +91,7 @@ struct IslandRoot: View {
                     content(mode)
                         .padding(.horizontal, s)
                         .id(mode)
-                        .transition(.asymmetric(
+                        .transition(soft ? .opacity.animation(.easeInOut(duration: 0.45)) : .asymmetric(
                             insertion: .opacity.combined(with: .scale(scale: 0.96, anchor: .top))
                                 .animation(.easeOut(duration: 0.22).delay(0.08)),
                             removal: .opacity.animation(.easeIn(duration: 0.08))))
@@ -128,7 +130,7 @@ struct IslandRoot: View {
                 // Halo style: a wide soft glow under the island.
                 .background(shape.fill(light).blur(radius: 26).scaleEffect(1.06, anchor: .top)
                     .opacity(lit && style == .halo ? (0.35 + 0.35 * g) * k : 0))
-                .animation(island, value: mode)
+                .animation(m.afterArrival ? .spring(response: 0.75, dampingFraction: 0.9) : island, value: mode)
                 .shadow(color: Color.black.opacity(mode == .closed || lit ? 0 : 0.4), radius: 14, y: 3)
                 .padding(.top, m.topInset)
             }

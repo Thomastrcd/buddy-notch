@@ -37,6 +37,8 @@ final class IslandModel: ObservableObject {
     }
     @Published private(set) var recap: Recap?
     @Published private(set) var arrival: Arrival?
+    /// The launch animation just ended: the island closes with a softer, slower handover.
+    @Published var afterArrival = false
     /// Open island: the buddy row has glided from its closed spot to the top band.
     @Published var walkersOpen = false
     private var arrivalTimer: Timer?
@@ -45,7 +47,13 @@ final class IslandModel: ObservableObject {
         guard request == nil, !hovering, !quiet, on(.arrival) else { return }
         arrival = a
         arrivalTimer?.invalidate()
-        arrivalTimer = Timer.scheduledTimer(withTimeInterval: 2.8, repeats: false) { [weak self] _ in self?.arrival = nil }
+        arrivalTimer = Timer.scheduledTimer(withTimeInterval: 2.8, repeats: false) { [weak self] _ in
+            guard let self else { return }
+            // Hand over softly to the closed island (slower resize, plain crossfade: see IslandRoot).
+            self.afterArrival = true
+            self.arrival = nil
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.afterArrival = false }
+        }
     }
 
     // Auto-approve: sessions the user trusted ("Toujours"); cleared when the session ends.
