@@ -8,6 +8,7 @@ enum HookInstaller {
         let dir: String        // present when the agent is installed
         let file: String       // config file we merge into
         let template: String   // hooks/<template> in the resources
+        var detect: [String] = []  // other paths that mean "installed" (besides dir)
     }
     static let marker = ".buddy-notch/hook.sh"
     private static let h = NSHomeDirectory()
@@ -16,8 +17,13 @@ enum HookInstaller {
         Agent(name: "Codex", dir: h + "/.codex", file: h + "/.codex/hooks.json", template: "codex.json"),
         Agent(name: "Cursor", dir: h + "/.cursor", file: h + "/.cursor/hooks.json", template: "cursor.json"),
         Agent(name: "Copilot CLI", dir: h + "/.copilot", file: h + "/.copilot/hooks/notch.json", template: "copilot.json"),
+        // ~/.gemini/config exists for other Google tools too: Antigravity counts only when its app or data is there.
+        Agent(name: "Antigravity", dir: "/Applications/Antigravity.app", file: h + "/.gemini/config/hooks.json", template: "antigravity.json",
+              detect: [h + "/.gemini/antigravity", h + "/.gemini/antigravity-cli", h + "/.gemini/antigravity-ide"]),
     ]
-    static var present: [Agent] { agents.filter { FileManager.default.fileExists(atPath: $0.dir) } }
+    static var present: [Agent] {
+        agents.filter { a in ([a.dir] + a.detect).contains { FileManager.default.fileExists(atPath: $0) } }
+    }
 
     static func isConnected(_ a: Agent) -> Bool {
         guard let d = FileManager.default.contents(atPath: a.file), let s = String(data: d, encoding: .utf8) else { return false }
@@ -59,6 +65,8 @@ enum HookInstaller {
     static func merge(_ config: [String: Any], _ template: [String: Any]) -> [String: Any] {
         var out = config
         for (k, v) in template where k != "hooks" { if out[k] == nil { out[k] = v } }
+        // Files organised by named groups (Antigravity) have no "hooks" table: don't invent one.
+        guard template["hooks"] != nil else { return out }
         var hooks = config["hooks"] as? [String: Any] ?? [:]
         for (event, entries) in template["hooks"] as? [String: Any] ?? [:] {
             var list = hooks[event] as? [Any] ?? []

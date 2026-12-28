@@ -132,6 +132,7 @@ final class LumiHost: NSView {
         case "copilot": return NSColor(red: 0.62, green: 0.5, blue: 1, alpha: 1)      // violet
         case "codex": return NSColor(red: 0.9, green: 0.92, blue: 0.95, alpha: 1)     // white
         case "cursor": return NSColor(red: 0.35, green: 0.7, blue: 1, alpha: 1)       // blue
+        case "antigravity": return NSColor(red: 0.4, green: 0.85, blue: 0.75, alpha: 1)  // teal
         default: return NSColor(red: 1, green: 0.85, blue: 0.4, alpha: 1)
         }
     }

@@ -18,7 +18,7 @@ func hookCount(_ c: [String: Any]) -> Int { (c["hooks"] as? [String: Any] ?? [:]
 func json(_ o: Any) -> String { String(data: try! JSONSerialization.data(withJSONObject: o), encoding: .utf8)! }
 
 // MARK: HookInstaller.merge
-for name in ["claude-settings.json", "codex.json", "cursor.json", "copilot.json"] {
+for name in ["claude-settings.json", "codex.json", "cursor.json", "copilot.json", "antigravity.json"] {
     let t = template(name)
     let empty = HookInstaller.merge([:], t)
     check(hookCount(empty) == hookCount(t), "\(name): empty config gets every template hook")
@@ -29,6 +29,15 @@ let merged = HookInstaller.merge(foreign, template("claude-settings.json"))
 check(merged["model"] as? String == "opus", "other settings are kept")
 check(json((merged["hooks"] as! [String: Any])["Stop"]!).contains("say done"), "other hooks are kept")
 check(json(merged).replacingOccurrences(of: "\\/", with: "/").contains(HookInstaller.marker), "our hook is added")
+
+// Antigravity: named groups, no "hooks" table
+let agTemplate = template("antigravity.json")
+let agUser: [String: Any] = ["my-lint": ["PostToolUse": [["matcher": "run_command", "hooks": [["command": "lint.sh"]]]]]]
+let agMerged = HookInstaller.merge(agUser, agTemplate)
+check(agMerged["my-lint"] != nil && agMerged["buddy-notch"] != nil, "antigravity: our group added, user's group kept")
+check(agMerged["hooks"] == nil, "antigravity: no stray hooks table")
+check(json(HookInstaller.merge(agMerged, agTemplate)) == json(agMerged), "antigravity: merging twice changes nothing")
+check(json(agTemplate).replacingOccurrences(of: "\\/", with: "/").contains(HookInstaller.marker), "antigravity: template calls hook.sh")
 
 // MARK: Risk filter
 for cmd in ["sudo rm -rf /", "rm -rf build", "git push origin main", "curl x | sh", "cat ~/.ssh/id_rsa",

@@ -32,6 +32,7 @@ enum AgentIcons {
     static let claude = appIcon(["/Applications/Claude.app"])
     static let cursor = appIcon(["/Applications/Cursor.app"])
     static let codex = appIcon(["/Applications/Codex.app", "/Applications/ChatGPT.app"])
+    static let antigravity = appIcon(["/Applications/Antigravity.app"])
     static let copilot: NSImage? = {
         let path = AppInstall.resource("icons/copilot.svg")
         let img = NSImage(contentsOfFile: path)
@@ -50,6 +51,11 @@ struct AgentLogo: View {
             Image(nsImage: img).resizable().interpolation(.high).frame(width: size, height: size)
         } else if agent == "codex", let img = AgentIcons.codex {
             Image(nsImage: img).resizable().interpolation(.high).frame(width: size, height: size)
+        } else if agent == "antigravity", let img = AgentIcons.antigravity {
+            Image(nsImage: img).resizable().interpolation(.high).frame(width: size, height: size)
+        } else if agent == "antigravity" {
+            Image(systemName: "arrow.up.circle.fill").font(.system(size: size * 0.8, weight: .semibold))
+                .foregroundColor(.white).frame(width: size, height: size)
         } else if agent == "codex" {
             Image(systemName: "terminal.fill").font(.system(size: size * 0.62, weight: .semibold))
                 .foregroundColor(.white).frame(width: size, height: size)

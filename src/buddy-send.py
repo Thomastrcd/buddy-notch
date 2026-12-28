@@ -17,6 +17,11 @@ try:
         payload["session_id"] = payload["conversation_id"]
     if not payload.get("cwd") and payload.get("workspace_roots"):
         payload["cwd"] = payload["workspace_roots"][0]
+    # Antigravity hooks: conversationId / workspacePaths.
+    if "session_id" not in payload and payload.get("conversationId"):
+        payload["session_id"] = payload["conversationId"]
+    if not payload.get("cwd") and payload.get("workspacePaths"):
+        payload["cwd"] = payload["workspacePaths"][0]
     if mode == "ask" and len(sys.argv) > 2:
         payload["agent"] = sys.argv[2]          # ask claude
     if mode == "status":
