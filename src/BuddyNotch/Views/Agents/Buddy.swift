@@ -97,26 +97,56 @@ struct Buddy: Equatable { let agent: String; let state: AgentState }
 struct LumiLayers: NSViewRepresentable {
     let buddies: [Buddy]
     let size: CGFloat
-    var music = false                     // they dance now and then while music plays
+    var music = false                     // they dance now and then while music plays (and wear headphones)
+    var world: BuddyWorld? = nil          // open island: a shared little world with props
     func makeNSView(context: Context) -> LumiHost { LumiHost() }
-    func updateNSView(_ v: LumiHost, context: Context) { v.music = music; v.set(buddies, size) }
+    func updateNSView(_ v: LumiHost, context: Context) { v.music = music; v.world = world; v.set(buddies, size) }
 }
 
 final class LumiHost: NSView {
-    var music = false
-    private var generation = 0
-    private var current: [Buddy] = []
-    private var size: CGFloat = 11
-    override init(frame: NSRect) { super.init(frame: frame); wantsLayer = true; layer?.masksToBounds = false }
+    var music = false { didSet { if music != oldValue { rebuild() } } }
+    var world: BuddyWorld? { didSet { if world != oldValue { rebuild() } } }
+    // World mode state, kept across rebuilds (keyed by agent).
+    var worldX: [String: CGFloat] = [:]
+    var worldLane: [String: Int] = [:]
+    var actors: [String: Actor] = [:]
+    var props: [String: Prop] = [:]
+    var ballX: CGFloat?
+    var pendingLayout: DispatchWorkItem?
+    var generation = 0
+    /// Demo (debug command "buddydemo"): every behaviour in turn, each named under the buddy.
+    static var demoUntil = Date.distantPast
+    static var demoStart = Date.distantPast
+    var demoSteps: [ObjectIdentifier: Int] = [:]
+    static let demoNote = Notification.Name("buddyDemo")
+    private var demoObserver: Any?
+    var current: [Buddy] = []
+    var size: CGFloat = 11
+    override init(frame: NSRect) {
+        super.init(frame: frame); wantsLayer = true; layer?.masksToBounds = false
+        demoObserver = NotificationCenter.default.addObserver(forName: Self.demoNote, object: nil, queue: .main) { [weak self] _ in
+            self?.demoSteps = [:]
+        }
+    }
     required init?(coder: NSCoder) { nil }
     override var isFlipped: Bool { true }
+    // The open island's world spans its whole top band: let clicks through.
+    override func hitTest(_ point: NSPoint) -> NSView? { world != nil ? nil : super.hitTest(point) }
 
     func set(_ buddies: [Buddy], _ size: CGFloat) {
         guard buddies != current || size != self.size else { return }
         current = buddies; self.size = size
         rebuild()
     }
-    override func layout() { super.layout(); rebuild() }
+    override func layout() {
+        super.layout()
+        guard world != nil else { rebuild(); return }
+        // The open island is still resizing: rebuild the world once it settles, not on every frame.
+        pendingLayout?.cancel()
+        let w = DispatchWorkItem { [weak self] in self?.rebuild() }
+        pendingLayout = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: w)
+    }
     // Core Animation drops animations when the view leaves the window (island opened / closed): restart them.
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
@@ -141,10 +171,13 @@ final class LumiHost: NSView {
         }
     }
 
-    private func rebuild() {
+    func rebuild() {
         guard let root = layer else { return }
         root.sublayers?.forEach { $0.removeFromSuperlayer() }
         generation += 1                       // pending behaviours of the old layers stop
+        actors = [:]
+        root.mask = nil
+        if world != nil { buildWorld(root) }
         let waiting = current.contains { $0.state == .attention }
         let slot = bounds.width / CGFloat(max(1, current.count))
         let now = CACurrentMediaTime()
@@ -162,6 +195,15 @@ final class LumiHost: NSView {
             let home = slot * (CGFloat(i) + 0.5)
             buddy.position = CGPoint(x: home, y: bounds.midY)
             buddy.opacity = waiting && !out ? 0.55 : 1
+            let lane = worldLane[b.agent] ?? (i % 2 == 0 ? 1 : 0)
+            if world != nil {
+                worldLane[b.agent] = lane
+                let ls = laneScale(lane)
+                buddy.transform = CATransform3DMakeScale(ls, ls, 1)
+                buddy.zPosition = lane == 1 ? 2 : 0
+                buddy.position = CGPoint(x: worldX[b.agent] ?? entrySpot(i), y: laneY(lane))
+                if lane == 0 { buddy.opacity *= 0.85 }
+            }
 
             func legLayer(_ x: CGFloat) -> CALayer {
                 let l = CALayer()
@@ -200,6 +242,7 @@ final class LumiHost: NSView {
                 ch.position = CGPoint(x: bw * CGFloat(cx), y: bh * 0.62)
                 body.addSublayer(ch)
             }
+            if music { headphones(on: body, bw: bw, bh: bh) }
             // State badge: orange "!" when it needs you, green check when done.
             if st != .working {
                 let badge = CATextLayer()
@@ -230,11 +273,24 @@ final class LumiHost: NSView {
             case .working:
                 // A little life of its own: walks to random spots, looks around, hops, sits, stretches…
                 let range = max(0, slot - bw * 1.3) / 2
-                let actor = Actor(buddy: buddy, body: body, eyes: eyes, legs: [left, right],
-                                  lo: home - range, hi: home + range, size: size, bw: bw, bh: bh, leg: leg)
-                buddy.position.x = actor.lo          // where the launch animation lands
                 let gen = generation
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5 + phase * 3) { [weak self] in self?.live(actor, gen) }
+                if let wd = world {
+                    let actor = Actor(key: b.agent, buddy: buddy, body: body, eyes: eyes, legs: [left, right],
+                                      lo: 16, hi: bounds.width - 16, size: size, bw: bw, bh: bh, leg: leg)
+                    actors[b.agent] = actor
+                    var wait = 0.4 + phase * 3
+                    if worldX[b.agent] == nil {
+                        // Just opened: walk out from the closed island's spot to a place of its own.
+                        let spot = CGFloat.random(in: 24...max(25, wd.notch.lowerBound - 20))
+                        wait = walk(actor, to: i % 2 == 0 ? spot : bounds.width - spot) + 0.2
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in self?.live(actor, gen) }
+                } else {
+                    let actor = Actor(key: b.agent, buddy: buddy, body: body, eyes: eyes, legs: [left, right],
+                                      lo: home - range, hi: home + range, size: size, bw: bw, bh: bh, leg: leg)
+                    buddy.position.x = actor.lo          // where the launch animation lands
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5 + phase * 3) { [weak self] in self?.live(actor, gen) }
+                }
             case .attention:
                 // Jumps to get your attention.
                 let jump = CAKeyframeAnimation(keyPath: "position.y")
@@ -277,7 +333,8 @@ extension LumiHost {
     // MARK: Life
 
     /// One working buddy and what its behaviours move.
-    private struct Actor {
+    struct Actor {
+        let key: String
         let buddy: CALayer, body: CALayer, eyes: [CALayer], legs: [CALayer]
         let lo: CGFloat, hi: CGFloat           // where it may walk (its slot)
         let size: CGFloat, bw: CGFloat, bh: CGFloat, leg: CGFloat
@@ -285,12 +342,39 @@ extension LumiHost {
 
     /// Picks the next thing to do, does it, then picks again after a short pause. Behaviours are one-shot
     /// Core Animation animations: nothing runs per frame in the app.
-    private func live(_ a: Actor, _ gen: Int) {
+    func live(_ a: Actor, _ gen: Int) {
         guard gen == generation, a.buddy.superlayer != nil else { return }
         var options: [(Double, (Actor) -> Double)] = [
             (46, walk), (12, lookAround), (9, hop), (8, sit), (6, stretch), (5, yawn), (4, spin), (2, trip),
         ]
         if music { options.append((30, dance)) }
+        if world != nil {
+            options += [(26, useProp), (7, changeLane), (6, tunnel)]
+            if let other = actors.values.first(where: { $0.key != a.key && abs($0.buddy.position.x - a.buddy.position.x) < a.size * 2.4 }),
+               Double.random(in: 0..<1) < 0.5 {
+                let busy = greet(a, other)
+                DispatchQueue.main.asyncAfter(deadline: .now() + busy + .random(in: 0.4...1.2)) { [weak self] in self?.live(a, gen) }
+                return
+            }
+        }
+        if Date() < Self.demoUntil {
+            let list: [(String, (Actor) -> Double)] = [("Marcher", walk), ("Regarder", lookAround), ("Sautiller", hop),
+                ("S'asseoir", sit), ("S'étirer", stretch), ("Bâiller", yawn), ("Pirouette", spin), ("Trébucher", trip),
+                ("Danser", dance)] + (world == nil ? [] : [
+                ("Lampadaire", { self.useProp($0, "lamp") }), ("Bureau", { self.useProp($0, "desk") }),
+                ("Arroser", { self.useProp($0, "plant") }), ("Banc", { self.useProp($0, "bench") }),
+                ("Café", { self.useProp($0, "mug") }), ("Ballon", { self.useProp($0, "ball") }),
+                ("Changer de voie", changeLane), ("Tunnel", tunnel)])
+            let id = ObjectIdentifier(a.buddy)
+            let n = demoSteps[id] ?? 0
+            if n < list.count {
+                demoSteps[id] = n + 1
+                let busy = list[n].1(a)
+                label(list[n].0, under: a, for: busy)
+                DispatchQueue.main.asyncAfter(deadline: .now() + busy + 0.9) { [weak self] in self?.live(a, gen) }
+                return
+            }
+        }
         var r = Double.random(in: 0..<options.reduce(0) { $0 + $1.0 })
         var act = options[0].1
         for o in options { if r < o.0 { act = o.1; break }; r -= o.0 }
@@ -300,13 +384,31 @@ extension LumiHost {
         }
     }
 
-    private func set(_ l: CALayer, _ body: () -> Void) {
+    /// Demo caption under the buddy (on the root layer, so it isn't mirrored when the buddy turns).
+    func label(_ text: String, under a: Actor, for d: Double) {
+        guard let root = layer else { return }
+        let t = CATextLayer()
+        t.string = text
+        t.font = NSFont.systemFont(ofSize: 0, weight: .bold); t.fontSize = a.size * 0.85
+        t.foregroundColor = NSColor.white.cgColor
+        t.alignmentMode = .center
+        t.contentsScale = NSScreen.main?.backingScaleFactor ?? 2
+        t.bounds = CGRect(x: 0, y: 0, width: a.size * 9, height: a.size * 1.2)
+        t.position = CGPoint(x: a.buddy.position.x, y: a.buddy.position.y + a.bh + a.leg * 0.6 + a.size * 0.9)
+        root.addSublayer(t)
+        DispatchQueue.main.asyncAfter(deadline: .now() + d + 0.6) { t.removeFromSuperlayer() }
+    }
+
+    func set(_ l: CALayer, _ body: () -> Void) {
         CATransaction.begin(); CATransaction.setDisableActions(true); body(); CATransaction.commit()
     }
-    private func face(_ a: Actor, _ dir: CGFloat) { set(a.buddy) { a.buddy.transform = CATransform3DMakeScale(dir, 1, 1) } }
-    private func dir(_ a: Actor) -> CGFloat { a.buddy.transform.m11 < 0 ? -1 : 1 }
+    func face(_ a: Actor, _ dir: CGFloat) {
+        let k = abs(a.buddy.transform.m22)          // keep the lane's scale
+        set(a.buddy) { a.buddy.transform = CATransform3DMakeScale(dir * k, k, 1) }
+    }
+    func dir(_ a: Actor) -> CGFloat { a.buddy.transform.m11 < 0 ? -1 : 1 }
 
-    private func keys(_ path: String, _ values: [Any], _ times: [NSNumber]? = nil, _ d: Double, additive: Bool = false) -> CAKeyframeAnimation {
+    func keys(_ path: String, _ values: [Any], _ times: [NSNumber]? = nil, _ d: Double, additive: Bool = false) -> CAKeyframeAnimation {
         let k = CAKeyframeAnimation(keyPath: path)
         k.values = values; k.keyTimes = times; k.duration = d; k.isAdditive = additive
         k.timingFunctions = nil; k.calculationMode = .cubic
@@ -314,10 +416,19 @@ extension LumiHost {
     }
 
     /// Walks to a random spot of its slot, legs swinging, body bobbing.
-    private func walk(_ a: Actor) -> Double {
+    func walk(_ a: Actor) -> Double { walk(a, to: nil) }
+    func walk(_ a: Actor, to target: CGFloat?) -> Double {
         let from = a.buddy.position.x
-        var to = CGFloat.random(in: a.lo...max(a.lo, a.hi))
-        if abs(to - from) < a.size { to = from > (a.lo + a.hi) / 2 ? a.lo : a.hi }
+        var to = target ?? CGFloat.random(in: a.lo...max(a.lo, a.hi))
+        if let wd = world, target == nil {
+            // Short strolls on its own side; the notch is crossed on purpose (tunnel).
+            let lo = from < wd.notch.lowerBound ? a.lo : wd.notch.upperBound + 14
+            let hi = from < wd.notch.lowerBound ? wd.notch.lowerBound - 14 : a.hi
+            let a1 = max(lo, from - 90), b1 = max(a1, min(hi, from + 90))
+            to = CGFloat.random(in: a1...b1)
+        }
+        if target == nil, world == nil, abs(to - from) < a.size { to = from > (a.lo + a.hi) / 2 ? a.lo : a.hi }
+        if world != nil { worldX[a.key] = to }
         let dist = abs(to - from)
         guard dist > 1 else { return lookAround(a) }
         let d = Double(dist / (a.size * 0.9)) * 0.85 + 0.3
@@ -344,7 +455,7 @@ extension LumiHost {
     }
 
     /// Stops, looks back over its shoulder, sometimes turns around.
-    private func lookAround(_ a: Actor) -> Double {
+    func lookAround(_ a: Actor) -> Double {
         let back = -a.bw * 0.2
         let look = keys("position.x", [0, back, back, a.bw * 0.04, a.bw * 0.04, 0], [0, 0.15, 0.45, 0.6, 0.9, 1], 1.8, additive: true)
         a.eyes.forEach { $0.add(look, forKey: "look") }
@@ -358,7 +469,7 @@ extension LumiHost {
     }
 
     /// One or two happy hops, squashing on landing.
-    private func hop(_ a: Actor) -> Double {
+    func hop(_ a: Actor) -> Double {
         let h = a.size * 0.5
         let double = Bool.random()
         let d = double ? 1.0 : 0.6
@@ -372,7 +483,7 @@ extension LumiHost {
     }
 
     /// Sits down a moment, legs stretched out in front.
-    private func sit(_ a: Actor) -> Double {
+    func sit(_ a: Actor) -> Double {
         let d = 3.2, ts: [NSNumber] = [0, 0.12, 0.86, 1]
         let down = a.leg * 0.55
         a.body.add(keys("position.y", [0, down, down, 0], ts, d, additive: true), forKey: "sit")
@@ -385,7 +496,7 @@ extension LumiHost {
         return d
     }
 
-    private func stretch(_ a: Actor) -> Double {
+    func stretch(_ a: Actor) -> Double {
         let d = 1.5, ts: [NSNumber] = [0, 0.35, 0.65, 0.82, 1]
         a.body.add(keys("transform.scale.y", [1, 1.24, 1.24, 0.9, 1], ts, d), forKey: "stretchY")
         a.body.add(keys("transform.scale.x", [1, 0.88, 0.88, 1.08, 1], ts, d), forKey: "stretchX")
@@ -395,7 +506,7 @@ extension LumiHost {
     }
 
     /// Sleepy: eyes droop slowly, body sags, then it shakes it off.
-    private func yawn(_ a: Actor) -> Double {
+    func yawn(_ a: Actor) -> Double {
         let d = 2.2, ts: [NSNumber] = [0, 0.3, 0.7, 0.8, 0.9, 1]
         a.eyes.forEach { $0.add(keys("transform.scale.y", [1, 0.25, 0.15, 1, 1, 1], ts, d), forKey: "yawn") }
         a.body.add(keys("transform.scale.y", [1, 1.06, 1.08, 0.94, 1, 1], ts, d), forKey: "yawnBody")
@@ -404,7 +515,7 @@ extension LumiHost {
     }
 
     /// A jump with a full turn in the air.
-    private func spin(_ a: Actor) -> Double {
+    func spin(_ a: Actor) -> Double {
         let d = 0.8
         a.buddy.add(keys("position.y", [0, -a.size * 0.7, 0], [0, 0.45, 1], d, additive: true), forKey: "spinJump")
         let r = CABasicAnimation(keyPath: "transform.rotation.z")
@@ -415,7 +526,7 @@ extension LumiHost {
     }
 
     /// Trips over, lies there a beat, gets back up.
-    private func trip(_ a: Actor) -> Double {
+    func trip(_ a: Actor) -> Double {
         let d = 2.0, ts: [NSNumber] = [0, 0.14, 0.7, 1]
         let fall = dir(a) * 1.45
         a.buddy.add(keys("transform.rotation.z", [0, fall, fall, 0], ts, d), forKey: "trip")
@@ -425,7 +536,7 @@ extension LumiHost {
     }
 
     /// Music on: sways and bobs to the beat, turning around halfway.
-    private func dance(_ a: Actor) -> Double {
+    func dance(_ a: Actor) -> Double {
         let beat = 0.42, d = beat * 6
         let sway = keys("transform.rotation.z", [0, 0.28, 0, -0.28, 0], nil, beat * 2)
         sway.repeatCount = 3
@@ -459,19 +570,13 @@ struct TopWalkers: View {
                 let size: CGFloat = 13                                    // the closed island's buddy size
                 let rowW = max(size * 4.6, CGFloat(buddies.count) * size * 2.2)
                 // Closed island: row centred in the left ear (both islands are centred on the notch).
-                let closedX = g.size.width / 2 - m.notchW / 2 - IslandModel.ear / 2 - rowW / 2
-                let ear = max(rowW, (g.size.width - m.notchW) / 2 - 34)  // room between the corner and the notch
-                LumiLayers(buddies: buddies, size: size, music: m.music.playing)
-                    .frame(width: m.walkersOpen ? ear : rowW, height: m.notchH)
-                    .offset(x: m.walkersOpen ? 26 : closedX)
-                    .help(m.sessions.map { "\($0.name) · \($0.project)" }.joined(separator: "\n"))
+                let mid = g.size.width / 2
+                let closedX = mid - m.notchW / 2 - IslandModel.ear / 2 - rowW / 2
+                LumiLayers(buddies: buddies, size: size, music: m.music.playing,
+                           world: BuddyWorld(notch: (mid - m.notchW / 2)...(mid + m.notchW / 2), entry: closedX))
+                    .frame(width: g.size.width, height: m.notchH)
             }
             .frame(height: m.notchH)
-            .onAppear {
-                m.walkersOpen = false
-                withAnimation(.spring(response: 0.6, dampingFraction: 0.82).delay(0.04)) { m.walkersOpen = true }
-            }
-            .onDisappear { m.walkersOpen = false }
         }
     }
 }

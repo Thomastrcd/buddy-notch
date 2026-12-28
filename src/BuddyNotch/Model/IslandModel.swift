@@ -41,8 +41,6 @@ final class IslandModel: ObservableObject {
     @Published var closing = false
     /// The launch animation just ended: the island closes with a softer, slower handover.
     @Published var afterArrival = false
-    /// Open island: the buddy row has glided from its closed spot to the top band.
-    @Published var walkersOpen = false
     private var arrivalTimer: Timer?
     /// Plays the launch animation for a session that just appeared.
     func showArrival(_ a: Arrival) {

@@ -106,6 +106,13 @@ final class SocketServer {
             DispatchQueue.main.async { [weak self] in self?.onSnapshot?() }
             close(fd)
 
+        case "buddydemo":  // debug: every buddy plays each behaviour in turn, named under it
+            DispatchQueue.main.async {
+                LumiHost.demoStart = Date(); LumiHost.demoUntil = Date().addingTimeInterval(60)
+                NotificationCenter.default.post(name: LumiHost.demoNote, object: nil)
+            }
+            close(fd)
+
         case "docshots":   // docs: demo-data screenshots to ~/.buddy-notch/run/docshots
             DispatchQueue.main.async { [weak self] in self?.onDocShots?() }
             close(fd)
