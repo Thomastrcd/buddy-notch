@@ -28,7 +28,7 @@ One row per running session: the agent, its project and what it does. The count 
 
 ![Permission prompt](../images/state-permission.png)
 
-When a new session starts, the island plays a short launch animation in the agent's colour (Settings → Agents to turn it off).
+When a new session starts, its buddy hops out of a portal in the agent's colour, looks around and leaps up into the notch (Settings → Agents to turn it off).
 
 ![Agent launch](../images/state-arrival.png)
 

@@ -68,7 +68,7 @@ import SwiftUI
         // Agent launch animation: a fresh model (no pending permission), frames at a few moments.
         let a = demoModel(notchW: m.notchW, notchH: m.notchH)
         a.lightStyle = .off
-        for (name, t) in [("state-arrival", 0.9), ("arrival-1", 0.15), ("arrival-2", 0.35), ("arrival-3", 0.6), ("arrival-4", 1.6)] {
+        for (name, t) in [("state-arrival", 1.3), ("arrival-1", 0.4), ("arrival-2", 0.85), ("arrival-3", 1.9), ("arrival-4", 2.55)] {
             a.showArrival(Arrival(agent: "claude", name: "Claude", project: "website", at: Date().addingTimeInterval(-t)))
             save(compact(a), name.hasPrefix("state") ? dir : kRunDir, name)
         }
