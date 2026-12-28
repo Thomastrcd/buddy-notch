@@ -101,8 +101,9 @@ struct LumiLayers: NSViewRepresentable {
     var music = false                     // they dance now and then while music plays (and wear headphones)
     var world: BuddyWorld? = nil          // open island: a shared little world with props
     var sneak: BuddySneak? = nil          // closed island: where the notch and the right ear are
+    var closing = false                   // open island closing: the buddies are squeezed in with it
     func makeNSView(context: Context) -> LumiHost { LumiHost() }
-    func updateNSView(_ v: LumiHost, context: Context) { v.music = music; v.world = world; v.sneak = sneak; v.set(buddies, size) }
+    func updateNSView(_ v: LumiHost, context: Context) { v.music = music; v.world = world; v.sneak = sneak; v.closing = closing; v.set(buddies, size) }
 }
 
 final class LumiHost: NSView {
@@ -111,6 +112,8 @@ final class LumiHost: NSView {
     var music = false { didSet { if music != oldValue { rebuild() } } }
     var world: BuddyWorld? { didSet { if world != oldValue { rebuild() } } }
     var sneak: BuddySneak? { didSet { if sneak != oldValue { rebuild() } } }
+    var closing = false { didSet { if closing && !oldValue { squeeze() } } }
+    var buddyLayers: [String: CALayer] = [:]
     // World mode state, kept across rebuilds (keyed by agent).
     // The closed island's row is recreated each time the island closes: its spots live on (shared), so the
     // buddies are where they were, and the open island's world starts from them.
@@ -196,7 +199,7 @@ final class LumiHost: NSView {
         root.sublayers?.forEach { $0.removeFromSuperlayer() }
         generation += 1                       // pending behaviours of the old layers stop
         if world != nil, bounds.width < 100 { return }     // not laid out yet: spots would be wrong
-        actors = [:]
+        actors = [:]; buddyLayers = [:]
         root.mask = nil
         if world != nil { buildWorld(root) } else if let sn = sneak { root.mask = notchMask(sn.notch, from: -40, to: sn.ear.upperBound + 40) }
         let waiting = current.contains { $0.state == .attention }
@@ -318,6 +321,7 @@ final class LumiHost: NSView {
                 buddy.addSublayer(badge)
             }
             root.addSublayer(buddy)
+            buddyLayers[b.agent] = buddy
 
             // Blink every few seconds.
             if st != .done {
@@ -632,7 +636,7 @@ struct TopWalkers: View {
                 let mid = g.size.width / 2
                 let closedX = mid - m.notchW / 2 - IslandModel.ear / 2 - rowW / 2
                 LumiLayers(buddies: buddies, size: size, music: m.music.playing,
-                           world: BuddyWorld(notch: (mid - m.notchW / 2)...(mid + m.notchW / 2), entry: closedX))
+                           world: BuddyWorld(notch: (mid - m.notchW / 2)...(mid + m.notchW / 2), entry: closedX), closing: m.closing)
                     .frame(width: g.size.width, height: m.notchH)
             }
             .frame(height: m.notchH)

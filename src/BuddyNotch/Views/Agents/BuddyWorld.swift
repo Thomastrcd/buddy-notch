@@ -501,4 +501,37 @@ extension LumiHost {
         let d6 = Double(abs(home - inX) / (a.size * 0.9)) * 0.85 / 1.6 + 0.3
         return d1 + dash + tip + 1.2 + hurry + dash * 0.6 + d6
     }
+
+    // MARK: Closing
+
+    /// The open island is closing: like in a box getting smaller, every buddy is carried to its spot in the closed
+    /// island on the island's own spring, arriving as its edges do.
+    func squeeze() {
+        guard let wd = world else { return }
+        generation += 1                                   // behaviours stop
+        let n = CGFloat(max(1, current.count))
+        let rowW = max(size * 4.6, n * size * 2.2)
+        let bw = size * Self.bodyW
+        let lo = bw * 0.7, hi = max(lo, rowW - bw * 0.7)
+        for (key, layer) in buddyLayers {
+            let from = layer.presentation()?.position.x ?? layer.position.x
+            let cx = min(max(Self.closedX[key] ?? from - wd.entry, lo), hi)
+            Self.closedX[key] = cx
+            let to = wd.entry + cx
+            layer.removeAllAnimations()
+            let k = abs(layer.transform.m22)
+            let dir: CGFloat = abs(to - from) < 1 ? (layer.transform.m11 < 0 ? -1 : 1) : (to > from ? 1 : -1)
+            set(layer) {
+                layer.position.x = to
+                layer.transform = CATransform3DMakeScale(dir * k, k, 1)
+            }
+            // SwiftUI's spring(response: 0.5, dampingFraction: 0.9) as a Core Animation spring.
+            let w0 = 2 * Double.pi / 0.5
+            let g = CASpringAnimation(keyPath: "position.x")
+            g.fromValue = from; g.toValue = to
+            g.mass = 1; g.stiffness = CGFloat(w0 * w0); g.damping = CGFloat(2 * 0.9 * w0)
+            g.duration = g.settlingDuration
+            layer.add(g, forKey: "squeeze")
+        }
+    }
 }
