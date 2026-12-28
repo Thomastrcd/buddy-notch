@@ -122,7 +122,10 @@ final class LumiHost: NSView {
     }
     var worldLane: [String: Int] {
         get { sneak != nil ? Self.closedLane : ownLane }
-        set { if sneak != nil { Self.closedLane = newValue } else { ownLane = newValue } }
+        set {
+            if sneak != nil { Self.closedLane = newValue } else { ownLane = newValue }
+            if world != nil { Self.closedLane = Self.closedLane.merging(newValue) { $1 } }
+        }
     }
     var actors: [String: Actor] = [:]
     var props: [String: Prop] = [:]
@@ -297,13 +300,9 @@ final class LumiHost: NSView {
                     let actor = Actor(key: b.agent, buddy: buddy, body: body, eyes: eyes, legs: [left, right],
                                       lo: 16, hi: bounds.width - 16, size: size, bw: bw, bh: bh, leg: leg)
                     actors[b.agent] = actor
-                    var wait = 0.4 + phase * 3
-                    if worldX[b.agent] == nil {
-                        // Just opened: walk out from the closed island's spot to a place of its own.
-                        let spot = CGFloat.random(in: 24...max(25, wd.notch.lowerBound - 20))
-                        wait = walk(actor, to: i % 2 == 0 ? spot : bounds.width - spot) + 0.2
-                    }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in self?.live(actor, gen) }
+                    // Same world as the closed island: it simply carries on from where it was on screen.
+                    _ = wd
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4 + phase * 3) { [weak self] in self?.live(actor, gen) }
                 } else {
                     // The whole row is theirs: they cross and pass each other.
                     let actor = Actor(key: b.agent, buddy: buddy, body: body, eyes: eyes, legs: [left, right],
@@ -452,6 +451,7 @@ extension LumiHost {
         }
         if target == nil, world == nil, abs(to - from) < a.size { to = from > (a.lo + a.hi) / 2 ? a.lo : a.hi }
         worldX[a.key] = to
+        if let wd = world { Self.closedX[a.key] = to - wd.entry }     // same spot on screen once it closes
         let dist = abs(to - from)
         guard dist > 1 else { return lookAround(a) }
         let d = Double(dist / (a.size * 0.9 * speed)) * 0.85 + 0.3

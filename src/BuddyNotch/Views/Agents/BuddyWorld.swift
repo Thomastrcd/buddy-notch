@@ -58,7 +58,9 @@ extension LumiHost {
     func buildWorld(_ root: CALayer) {
         guard let wd = world else { return }
         let w = bounds.width, g = ground
-        let l0: CGFloat = 18, l1 = wd.notch.lowerBound - 10, r0 = wd.notch.upperBound + 10, r1 = w - 18
+        // Scenery only where the closed island never reaches: the closed island is the same world, seen narrower.
+        let ear = IslandModel.ear + 6
+        let l0: CGFloat = 18, l1 = wd.notch.lowerBound - ear, r0 = wd.notch.upperBound + ear, r1 = w - 18
         guard l1 - l0 > 60, r1 - r0 > 60 else { return }
         func at(_ a: CGFloat, _ b: CGFloat, _ f: CGFloat) -> CGFloat { a + (b - a) * f }
         props = [:]
