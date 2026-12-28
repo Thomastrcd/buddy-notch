@@ -226,13 +226,23 @@ final class NotchController {
     private var lastFlip = Date.distantPast
     private var lastWheelEvent = Date.distantPast
     private var burstAtStart = true, burstAtEnd = true
+    private var wheelPressure: CGFloat = 0
+    private var wheelPulling = false
     /// Share of the width a page must be pulled to flip when the gesture ends (the wheel asks for more).
     private var settleMin: CGFloat = 0.15
     private var wheelX: CGFloat = 0
 
     /// Safety net: if the gesture's "ended" never arrives (island closed, focus change…), settle the page anyway.
     private func settleSwipe() {
-        guard model.pageDrag != 0, !dragging, Date().timeIntervalSince(lastSwipe) > 0.3 else { return }
+        guard model.pageDrag != 0, !dragging else { return }
+        if wheelPulling {
+            // Wheel at rest: spring back, never flip (flipping happens on enough pressure).
+            guard Date().timeIntervalSince(lastSwipe) > 0.6 else { return }
+            wheelPulling = false; wheelPressure = 0
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { model.pageDrag = 0 }
+            return
+        }
+        guard Date().timeIntervalSince(lastSwipe) > 0.3 else { return }
         finishSwipe()
     }
 
@@ -317,23 +327,25 @@ final class NotchController {
             burstAtStart = m.rowX <= 1; burstAtEnd = m.rowX >= overflow - 1
         }
         lastWheelEvent = Date()
-        var x = wheelX, past = -m.pageDrag
-        let pull = max(-24, min(24, step)) * 0.6         // a page resists: capped and damped
-        if past == 0 {
-            let want = x + step
-            x = min(max(want, 0), overflow)
-            let mayTurn = pages && ((step > 0 && burstAtEnd) || (step < 0 && burstAtStart))
-            past = mayTurn && want != x ? pull : 0
-        } else if pages {
-            let before = past
-            past += pull                                 // already pulling a page: keep pulling
-            if (past > 0) != (before > 0) { past = 0 }   // turned back: release the page
+        var x = wheelX
+        let want = x + step
+        x = min(max(want, 0), overflow)
+        // At an end, the wheel builds up pressure instead (kept across notches): the next page peeks in more
+        // and more, and flips once the pressure is enough. A pause lets it spring back.
+        if pages && (want != x || wheelPressure != 0) {
+            let mayTurn = wheelPressure != 0 || (step > 0 && burstAtEnd) || (step < 0 && burstAtStart)
+            if mayTurn {
+                let before = wheelPressure
+                wheelPressure += max(-40, min(40, step))   // a fast spin counts, but no single event decides
+                if before != 0 && (wheelPressure > 0) != (before > 0) { wheelPressure = 0 }   // turned back
+            }
         }
         if abs(x - wheelX) > 0.5 {
             wheelX = x
             if glide || abs(step) > 40 { withAnimation(.easeOut(duration: 0.22)) { m.rowScroll.scrollTo(x: x) } }
             else { m.rowScroll.scrollTo(x: x) }
         }
+        var past = wheelPressure * 0.45
         let atStart = m.pageIndex == 0 && past < 0, atEnd = m.pageIndex == m.pages.count - 1 && past > 0
         if atStart || atEnd { past = max(-40, min(40, past)) }   // nothing there: small rubber band
         swipeVelocity = 0
@@ -341,9 +353,12 @@ final class NotchController {
         if -past != m.pageDrag {
             withAnimation(.interactiveSpring(response: 0.18, dampingFraction: 0.9)) { m.pageDrag = -past }
         }
-        // Far enough: flip now. Released before, the page springs back (no flip on a short pull).
-        settleMin = 0.3
-        if abs(past) > width * 0.3 && !(atStart || atEnd) { finishSwipe(); lastFlip = Date() }
+        // Enough pressure: flip now. Otherwise the page only springs back when the wheel rests.
+        wheelPulling = past != 0
+        if abs(wheelPressure) > width * 0.4 && !(atStart || atEnd) {
+            settleMin = 0.01; wheelPressure = 0; wheelPulling = false
+            finishSwipe(); lastFlip = Date()
+        }
     }
 
     private func pageSwipe(_ e: NSEvent) -> NSEvent? {
