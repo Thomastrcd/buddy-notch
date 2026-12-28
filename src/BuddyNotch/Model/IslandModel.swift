@@ -118,7 +118,8 @@ final class IslandModel: ObservableObject {
         didSet {
             Self.defaults.set(pageIndex, forKey: "pageIndex"); detail = nil; applyPageTheme()
             if pageIndex != oldValue {
-                rowOffset = 0
+                rowOffset = 0; rowX = 0
+                rowScroll = ScrollPosition(edge: .leading)
                 // A page becoming current shows its start (unless a back swipe says otherwise).
                 rowAtStart = true; rowAtEnd = rowOverflow(pageIndex, visible: size(.expanded).width - 28) <= 1
             }
@@ -135,6 +136,11 @@ final class IslandModel: ObservableObject {
     @Published var pageDrag: CGFloat = 0
     /// Horizontal scroll inside the current page (widgets wider than the island).
     @Published var rowOffset: CGFloat = 0
+    /// Scroll position of the current page's row (set by mouse drags) and its live x offset.
+    @Published var rowScroll = ScrollPosition(edge: .leading)
+    var rowX: CGFloat = 0
+    /// A mouse drag just scrolled: the click that ends it must not open a card.
+    var dragScrolled = false
     /// Native scroll position of the current page's row: at its start / end (page swipes take over there).
     @Published var rowAtStart = true
     @Published var rowAtEnd = true

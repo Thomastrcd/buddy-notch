@@ -53,7 +53,7 @@ struct HomeView: View {
                 ForEach(cards) { card in
                     cardView(card)
                         .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .onTapGesture { withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { m.detail = card.card } }
+                        .onTapGesture { guard !m.dragScrolled else { return }; withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { m.detail = card.card } }
                         .onLongPressGesture(minimumDuration: 0.45) {
                             withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { m.jiggle = true }
                         }
@@ -85,11 +85,13 @@ struct HomeView: View {
         }
         // The page before the current one shows its end, so the pages read as one strip.
         .defaultScrollAnchor(index < m.pageIndex ? .trailing : .leading)
-        .onScrollGeometryChange(for: [Bool].self) { g in
+        // The current page's row can also be driven by a mouse drag (NotchController).
+        .scrollPosition(index == m.pageIndex ? $m.rowScroll : .constant(ScrollPosition(edge: index < m.pageIndex ? .trailing : .leading)))
+        .onScrollGeometryChange(for: [CGFloat].self) { g in
             let maxX = g.contentSize.width - g.containerSize.width
-            return [g.contentOffset.x <= 1, g.contentOffset.x >= maxX - 1]
-        } action: { _, edges in
-            if index == m.pageIndex { m.rowAtStart = edges[0]; m.rowAtEnd = edges[1] }
+            return [g.contentOffset.x <= 1 ? 1 : 0, g.contentOffset.x >= maxX - 1 ? 1 : 0, g.contentOffset.x]
+        } action: { _, v in
+            if index == m.pageIndex { m.rowAtStart = v[0] == 1; m.rowAtEnd = v[1] == 1; m.rowX = v[2] }
         }
     }
 
@@ -103,7 +105,7 @@ struct HomeView: View {
                         cardView(card)
                         // Click on the card background (buttons keep their own action) → detail page.
                         .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .onTapGesture { withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { m.detail = card.card } }
+                        .onTapGesture { guard !m.dragScrolled else { return }; withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { m.detail = card.card } }
                         .onLongPressGesture(minimumDuration: 0.45) {
                             withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { m.jiggle = true }
                         }

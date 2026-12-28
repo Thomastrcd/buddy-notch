@@ -207,6 +207,11 @@ final class NotchController {
             return nil
         }) { monitors.append(m) }
 
+        // Click and drag on the home page (mouse users): scroll the row, then the pages past its ends.
+        if let m = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp], handler: { [weak self] e in
+            self?.mouseDrag(e) ?? e
+        }) { monitors.append(m) }
+
         // Two-finger swipe on the trackpad: pages follow the fingers, then snap (like the iPhone home screen).
         if let m = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel, handler: { [weak self] e in
             self?.pageSwipe(e) ?? e
@@ -222,7 +227,7 @@ final class NotchController {
 
     /// Safety net: if the gesture's "ended" never arrives (island closed, focus change…), settle the page anyway.
     private func settleSwipe() {
-        guard model.pageDrag != 0, Date().timeIntervalSince(lastSwipe) > 0.3 else { return }
+        guard model.pageDrag != 0, !dragging, Date().timeIntervalSince(lastSwipe) > 0.3 else { return }
         finishSwipe()
     }
 
@@ -240,9 +245,53 @@ final class NotchController {
             m.pageDrag = 0
             // Going back: land at the end of the previous page's row, like one continuous strip.
             if back {
+                m.rowScroll = ScrollPosition(edge: .trailing)
                 m.rowAtEnd = true
                 m.rowAtStart = m.rowOverflow(target, visible: width - 28) <= 1
             }
+        }
+    }
+
+    private var dragFrom: NSPoint?
+    private var dragRowX: CGFloat = 0
+    private var dragging = false
+    private func mouseDrag(_ e: NSEvent) -> NSEvent? {
+        let m = model
+        switch e.type {
+        case .leftMouseDown:
+            let ok = m.mode == .expanded && m.tab == .home && !m.editingHome && !m.jiggle && m.detail == nil && !m.showSetup
+            dragFrom = ok ? NSEvent.mouseLocation : nil
+            dragRowX = m.rowX; dragging = false
+            return e
+        case .leftMouseDragged:
+            guard let from = dragFrom else { return e }
+            let p = NSEvent.mouseLocation
+            let dx = p.x - from.x, dy = p.y - from.y
+            if !dragging {
+                guard abs(dx) > 6, abs(dx) > abs(dy) else { return e }
+                dragging = true
+            }
+            let width = m.size(.expanded).width
+            let overflow = m.rowOverflow(m.pageIndex, visible: width - 28)
+            let want = dragRowX - dx                       // content follows the pointer
+            let x = min(max(want, 0), overflow)
+            if abs(x - m.rowX) > 0.5 { m.rowScroll.scrollTo(x: x); m.rowX = x }
+            var past = x - want                            // > 0: pulled past the start → previous page
+            let atStart = m.pageIndex == 0 && past > 0, atEnd = m.pageIndex == m.pages.count - 1 && past < 0
+            if atStart || atEnd { past *= 0.3 }
+            swipeVelocity = e.deltaX
+            lastSwipe = Date()
+            m.pageDrag = past
+            return nil
+        case .leftMouseUp:
+            let was = dragging
+            dragFrom = nil; dragging = false
+            guard was else { return e }
+            m.dragScrolled = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { m.dragScrolled = false }
+            if m.pageDrag != 0 { finishSwipe() }
+            return e
+        default: return e
         }
     }
 
