@@ -21,7 +21,7 @@ Releases are built by GitHub Actions: pushing a tag `vX.Y.Z` builds, signs and p
 ## Features
 
 - **Agents:**
-  - Live status per AI: one buddy each, with a life of its own (wanders, looks around, hops, sits, stretches, yawns, dances and wears headphones while your music plays, dozes when done). In the open island they share a little world along the top band: a lamp, a desk with a laptop, a plant, a bench with a coffee mug and a ball they use; two depth lanes so they pass in front of and behind each other; the notch is a tunnel; stars at night.
+  - Live status per AI: one buddy each, with a life of its own (wanders, looks around, hops, sits, stretches, yawns, dances and wears AirPods while your music plays, dozes when done). In the open island they share a little world along the top band: a lamp, a desk with a laptop, a plant, a bench with a coffee mug and a ball they use; two depth lanes so they pass in front of and behind each other; the notch is a tunnel; stars at night.
   - Claude permission and question prompts answered in the notch, with auto-approve per session.
   - Launch animation when a new agent session starts, and an end-of-task recap.
   - Keeps the Mac awake while an agent works.

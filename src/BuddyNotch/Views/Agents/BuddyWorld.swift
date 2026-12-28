@@ -201,25 +201,22 @@ extension LumiHost {
         return p
     }
 
-    /// Headphones while music plays: a band over the head and two cups.
+    /// AirPods while music plays: a little white bud with its stem on each side of the head.
     func headphones(on body: CALayer, bw: CGFloat, bh: CGFloat) {
-        let band = CAShapeLayer()
-        let path = CGMutablePath()
-        path.move(to: CGPoint(x: bw * 0.04, y: bh * 0.5))
-        path.addQuadCurve(to: CGPoint(x: bw * 0.96, y: bh * 0.5), control: CGPoint(x: bw * 0.5, y: -bh * 0.62))
-        band.path = path
-        band.fillColor = nil
-        band.strokeColor = NSColor(white: 0.95, alpha: 1).cgColor
-        band.lineWidth = bw * 0.1; band.lineCap = .round
-        body.addSublayer(band)
-        for cx in [0.03, 0.97] {
-            let cup = CALayer()
-            cup.bounds = CGRect(x: 0, y: 0, width: bw * 0.26, height: bh * 0.44)
-            cup.position = CGPoint(x: bw * CGFloat(cx), y: bh * 0.52)
-            cup.cornerRadius = bw * 0.1
-            cup.backgroundColor = NSColor(white: 0.12, alpha: 1).cgColor
-            cup.borderColor = NSColor(white: 0.95, alpha: 1).cgColor; cup.borderWidth = bw * 0.05
-            body.addSublayer(cup)
+        for cx in [0.0, 1.0] {
+            let pod = CALayer()
+            pod.bounds = CGRect(x: 0, y: 0, width: bw * 0.2, height: bw * 0.2)
+            pod.cornerRadius = bw * 0.1
+            pod.position = CGPoint(x: bw * CGFloat(cx), y: bh * 0.36)
+            pod.backgroundColor = NSColor.white.cgColor
+            let stem = CALayer()
+            stem.bounds = CGRect(x: 0, y: 0, width: bw * 0.075, height: bh * 0.3)
+            stem.cornerRadius = bw * 0.0375
+            stem.anchorPoint = CGPoint(x: 0.5, y: 0)
+            stem.position = CGPoint(x: bw * CGFloat(cx) + (cx == 0 ? bw * 0.04 : -bw * 0.04), y: bh * 0.38)
+            stem.backgroundColor = NSColor.white.cgColor
+            body.addSublayer(stem)
+            body.addSublayer(pod)
         }
     }
 
