@@ -227,6 +227,7 @@ final class NotchController {
     private var lastWheelEvent = Date.distantPast
     private var burstAtStart = true, burstAtEnd = true
     private var wheelPressure: CGFloat = 0
+    private var edgeSince: Date?
     private var wheelPulling = false
     /// Share of the width a page must be pulled to flip when the gesture ends (the wheel asks for more).
     private var settleMin: CGFloat = 0.15
@@ -332,8 +333,12 @@ final class NotchController {
         x = min(max(want, 0), overflow)
         // At an end, the wheel builds up pressure instead (kept across notches): the next page peeks in more
         // and more, and flips once the pressure is enough. A pause lets it spring back.
+        if want == x && wheelPressure == 0 { edgeSince = nil }   // inside the row: not at an end
         if pages && (want != x || wheelPressure != 0) {
-            let mayTurn = wheelPressure != 0 || (step > 0 && burstAtEnd) || (step < 0 && burstAtStart)
+            // Resting at that end before this burst, or reached it at least 0.25 s ago in this one.
+            if edgeSince == nil { edgeSince = Date() }
+            let dwelt = Date().timeIntervalSince(edgeSince!) > 0.25
+            let mayTurn = wheelPressure != 0 || dwelt || (step > 0 && burstAtEnd) || (step < 0 && burstAtStart)
             if mayTurn {
                 let before = wheelPressure
                 wheelPressure += max(-40, min(40, step))   // a fast spin counts, but no single event decides
@@ -345,7 +350,7 @@ final class NotchController {
             if glide || abs(step) > 40 { withAnimation(.easeOut(duration: 0.22)) { m.rowScroll.scrollTo(x: x) } }
             else { m.rowScroll.scrollTo(x: x) }
         }
-        var past = wheelPressure * 0.45
+        var past = wheelPressure * 0.7
         let atStart = m.pageIndex == 0 && past < 0, atEnd = m.pageIndex == m.pages.count - 1 && past > 0
         if atStart || atEnd { past = max(-40, min(40, past)) }   // nothing there: small rubber band
         swipeVelocity = 0
@@ -355,7 +360,7 @@ final class NotchController {
         }
         // Enough pressure: flip now. Otherwise the page only springs back when the wheel rests.
         wheelPulling = past != 0
-        if abs(wheelPressure) > width * 0.4 && !(atStart || atEnd) {
+        if abs(wheelPressure) > width * 0.2 && !(atStart || atEnd) {
             settleMin = 0.01; wheelPressure = 0; wheelPulling = false
             finishSwipe(); lastFlip = Date()
         }
