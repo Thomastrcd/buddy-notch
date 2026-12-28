@@ -146,6 +146,7 @@ struct IslandRoot: View {
         case .level:      LevelView(m: m)
         case .recap:      RecapView(m: m)
         case .notice:     NoticeView(m: m)
+        case .noticeFull: NoticeFullView(m: m).padding(.top, m.notchH + 8)
         case .dictation:  DictationView(m: m)
         case .prompter:   PrompterView(m: m).padding(.top, m.notchH + 6)
         case .drop:       DropZoneView(m: m).padding(.top, m.notchH + 8)

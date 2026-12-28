@@ -22,7 +22,8 @@ final class NoticeService: NotchService {
     init(model: IslandModel) { self.model = model }
 
     func start() {
-        Repeating.every(1) { [weak self] in self?.poll() }
+        // Fast: the database check is a stat() until something changes, so the mirror lands with the banner.
+        Repeating.every(0.25) { [weak self] in self?.poll() }
     }
 
     // Notification Center database (needs Full Disk Access); used when Accessibility isn't granted.
@@ -31,8 +32,9 @@ final class NoticeService: NotchService {
     private var lastDBPoll = Date.distantPast
 
     private var lastMTime: Date?
+    private var lastAXPoll = Date.distantPast
     private func pollDB() {
-        guard Date().timeIntervalSince(lastDBPoll) >= 1.5 else { return }
+        guard Date().timeIntervalSince(lastDBPoll) >= 0.2 else { return }
         lastDBPoll = Date()
         // Cheap check: only open SQLite when the database (or its WAL) changed.
         let fm = FileManager.default
@@ -86,6 +88,9 @@ final class NoticeService: NotchService {
         guard model.on(.appNotices) else { return }
         // Database first (cheap, needs Full Disk Access); the AX tree walk only as a fallback.
         if !model.noticeNeedsAccess || !AXTrust.granted { pollDB(); if !model.noticeNeedsAccess || !AXTrust.granted { return } }
+        // The Accessibility walk is heavier: once a second is enough for this fallback.
+        guard Date().timeIntervalSince(lastAXPoll) >= 1 else { return }
+        lastAXPoll = Date()
         guard model.on(.appNotices), AXTrust.granted,
               let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.notificationcenterui").first
         else { return }

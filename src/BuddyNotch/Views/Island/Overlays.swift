@@ -87,6 +87,65 @@ struct NoticeView: View {
     }
 }
 
+/// A banner opened by hovering it: whole text, open the app or dismiss.
+struct NoticeFullView: View {
+    @ObservedObject var m: IslandModel
+    var body: some View {
+        if let n = m.notice {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 14) {
+                    icon(n)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(n.app.isEmpty ? "Notification" : n.app)
+                            .font(.system(size: 12, weight: .medium)).foregroundColor(tertiary).lineLimit(1)
+                        Text(n.title).font(.system(size: 16, weight: .bold)).foregroundColor(.white).lineLimit(2)
+                        if !n.subtitle.isEmpty {
+                            Text(n.subtitle).font(.system(size: 13, weight: .semibold)).foregroundColor(secondary).lineLimit(1)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+                if !n.body.isEmpty {
+                    Text(n.body).font(.system(size: 13)).foregroundColor(.white.opacity(0.85))
+                        .lineLimit(5).fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                Spacer(minLength: 0)
+                HStack(spacing: 10) {
+                    Spacer()
+                    Button { m.dismissNotice() } label: {
+                        Text("Fermer").font(.system(size: 13, weight: .semibold)).foregroundColor(.white)
+                            .padding(.horizontal, 16).padding(.vertical, 8)
+                            .background(Capsule().fill(Color.white.opacity(0.12)))
+                    }.buttonStyle(.plain)
+                    if let b = n.bundle, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: b) {
+                        Button {
+                            NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+                            m.dismissNotice()
+                        } label: {
+                            Text(n.app.isEmpty ? "Ouvrir" : "Ouvrir \(n.app)").font(.system(size: 13, weight: .semibold))
+                                .foregroundColor(.black).lineLimit(1)
+                                .padding(.horizontal, 16).padding(.vertical, 8)
+                                .background(Capsule().fill(Color.white))
+                        }.buttonStyle(.plain)
+                    }
+                }
+            }
+            .padding(.horizontal, 26).padding(.bottom, 16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+    }
+    @ViewBuilder private func icon(_ n: Notice) -> some View {
+        if let b = n.bundle, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: b) {
+            Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().frame(width: 52, height: 52)
+        } else {
+            Image(systemName: "bell.badge.fill").font(.system(size: 22)).foregroundColor(.white)
+                .frame(width: 48, height: 48)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.12)))
+        }
+    }
+}
+
 struct RecapView: View {
     @ObservedObject var m: IslandModel
     var body: some View {

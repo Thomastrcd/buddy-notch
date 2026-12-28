@@ -309,6 +309,7 @@ final class NotchController {
 
     private func setHover(_ on: Bool) {
         collapseTimer?.invalidate(); collapseTimer = nil
+        if !on && model.hovering && model.notice != nil { model.dismissNotice() }   // read: done
         if model.hovering != on { model.hovering = on }
         // Give the keyboard back to the previous app after a search.
         if !on, panel.isKeyWindow {
@@ -345,7 +346,7 @@ final class NotchController {
         let mouse = NSEvent.mouseLocation
         let notch = notchRect(screen)
         // Hover target: the notch, or the whole visible pill when something runs (compact, echo, level…).
-        let pill: Set<IslandMode> = [.compact, .echo, .level, .recap, .notice]
+        let pill: Set<IslandMode> = [.compact, .echo, .level, .recap, .notice, .noticeFull]
         let trigger = !model.hovering && pill.contains(model.mode) ? islandRect(screen).union(notch) : notch
         if !model.hovering { openTrigger = trigger }
 

@@ -13,7 +13,7 @@ import Foundation
 import SQLite3
 import QuickLookThumbnailing
 
-enum IslandMode: Equatable { case closed, compact, echo, recap, notice, level, expanded, prompter, drop, permission, dictation }
+enum IslandMode: Equatable { case closed, compact, echo, recap, notice, noticeFull, level, expanded, prompter, drop, permission, dictation }
 
 struct Notice: Equatable {
     let title: String
@@ -85,7 +85,14 @@ final class IslandModel: ObservableObject {
         guard request == nil, !hovering, !quiet, on(.appNotices) else { return }
         notice = n
         noticeTimer?.invalidate()
-        noticeTimer = Timer.scheduledTimer(withTimeInterval: 6, repeats: false) { [weak self] _ in self?.notice = nil }
+        endNotice(after: 6)
+    }
+    /// Hides the banner after a delay, but never while the pointer is reading it.
+    private func endNotice(after t: TimeInterval) {
+        noticeTimer = Timer.scheduledTimer(withTimeInterval: t, repeats: false) { [weak self] _ in
+            guard let self else { return }
+            if self.hovering { self.endNotice(after: 1) } else { self.notice = nil }
+        }
     }
     func dismissNotice() { noticeTimer?.invalidate(); notice = nil }
     /// Setup checklist shown in the island.
@@ -586,6 +593,7 @@ final class IslandModel: ObservableObject {
         if dictating { return .dictation }
         if dropReady { return .drop }
         if prompterPlaying { return .prompter }
+        if hovering && notice != nil { return .noticeFull }   // hovering a banner opens it in full
         if hovering { return .expanded }
         if level != nil { return .level }
         if notice != nil { return .notice }
@@ -603,6 +611,7 @@ final class IslandModel: ObservableObject {
         case .echo, .level: return CGSize(width: notchW + 2 * Self.echoEar, height: notchH)
         case .recap:      return CGSize(width: max(400, notchW + 2 * Self.echoEar), height: notchH + 60)
         case .notice:     return CGSize(width: max(560, notchW + 2 * Self.echoEar), height: notchH + 76)
+        case .noticeFull: return CGSize(width: max(620, notchW + 2 * Self.echoEar), height: notchH + 200)
         case .dictation:  return CGSize(width: max(460, notchW + 2 * Self.echoEar), height: notchH + 46)
         case .expanded:
             if tab == .home && editingHome { return CGSize(width: 790, height: notchH + 280) }
@@ -622,7 +631,7 @@ final class IslandModel: ObservableObject {
         switch m {
         case .closed: return 9
         case .compact, .echo, .level: return 13
-        case .recap, .prompter, .drop, .notice, .dictation: return 22
+        case .recap, .prompter, .drop, .notice, .noticeFull, .dictation: return 22
         case .expanded, .permission: return 28
         }
     }
