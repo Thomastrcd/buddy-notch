@@ -40,6 +40,27 @@ final class NotchController {
     private var dragBaseline = NSPasteboard(name: .drag).changeCount
     private var dropClear: Timer?
     private var cordHover = false
+    /// Screen the island lives on: the notched one, or the one under the mouse with "all screens".
+    private var screen: NSScreen!
+
+    private func targetScreen() -> NSScreen {
+        guard model.on(.allScreens), NSScreen.screens.count > 1 else { return notchedScreen() }
+        let p = NSEvent.mouseLocation
+        return NSScreen.screens.first { NSMouseInRect(p, $0.frame, false) } ?? screen ?? notchedScreen()
+    }
+
+    /// Moves the island (and the screenshot cord) to a screen, with that screen's notch or menu-bar size.
+    private func place(_ s: NSScreen) {
+        screen = s
+        let mt = Self.metrics(s)
+        model.notchW = mt.w; model.notchH = mt.h; model.hasNotch = mt.notch
+        let f = panelFrame(s)
+        panel.setFrame(f, display: true)
+        panel.contentView?.frame = NSRect(origin: .zero, size: f.size)
+        let cf = cordFrame(s)
+        cord.setFrame(cf, display: true)
+        cord.contentView?.frame = NSRect(origin: .zero, size: cf.size)
+    }
 
     private func cordFrame(_ screen: NSScreen) -> NSRect {
         let h: CGFloat = 520
@@ -90,20 +111,11 @@ final class NotchController {
     }
 
     /// Screen plugged / unplugged / resolution changed.
-    @objc private func screensChanged() {
-        let screen = notchedScreen()
-        let mt = Self.metrics(screen)
-        model.notchW = mt.w; model.notchH = mt.h; model.hasNotch = mt.notch
-        let f = panelFrame(screen)
-        panel.setFrame(f, display: true)
-        panel.contentView?.frame = NSRect(origin: .zero, size: f.size)
-        let cf = cordFrame(screen)
-        cord.setFrame(cf, display: true)
-        cord.contentView?.frame = NSRect(origin: .zero, size: cf.size)
-    }
+    @objc private func screensChanged() { place(targetScreen()) }
 
     func setup() {
         let screen = notchedScreen()
+        self.screen = screen
         // Fixed frame: only the island inside animates, the window never resizes.
         let frame = panelFrame(screen)
         let p = NotchPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel],
@@ -121,6 +133,7 @@ final class NotchController {
         panel = p
         p.orderFrontRegardless()
         setupCord(screen)
+        place(targetScreen())
 
         model.onFinished = { [weak self] in self?.model.hovering = false }
         NotificationCenter.default.addObserver(self, selector: #selector(screensChanged),
@@ -289,7 +302,13 @@ final class NotchController {
     private var debugHold = false
     private func tick() {
         if debugHold { return }
-        let screen = notchedScreen()
+        // "All screens": follow the mouse, but never while the island is open or something is dragged.
+        if model.on(.allScreens) || screen.frame != notchedScreen().frame,
+           !model.hovering, NSEvent.pressedMouseButtons == 0, !model.prompterPlaying {
+            let t = targetScreen()
+            if t.frame != screen.frame { place(t) }
+        }
+        let screen = self.screen!
         let mouse = NSEvent.mouseLocation
         let notch = notchRect(screen)
         // Hover target: the notch, or the whole visible pill when something runs (compact, echo, level…).
