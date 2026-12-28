@@ -23,7 +23,7 @@ Releases are built by GitHub Actions: pushing a tag `vX.Y.Z` builds, signs and p
 - **Agents:**
   - Live status per AI (one buddy each).
   - Claude permission and question prompts answered in the notch, with auto-approve per session.
-  - End-of-task recap.
+  - Launch animation when a new agent session starts, and an end-of-task recap.
   - Keeps the Mac awake while an agent works.
 - **Home pages:**
   - Several pages ("Accueil", "Santé", "Dev"…), each with its own widgets and theme.

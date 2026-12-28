@@ -28,6 +28,10 @@ One row per running session: the agent, its project and what it does. The count 
 
 ![Permission prompt](../images/state-permission.png)
 
+When a new session starts, the island plays a short launch animation in the agent's colour (Settings → Agents to turn it off).
+
+![Agent launch](../images/state-arrival.png)
+
 ## Music
 Now playing in Music or Spotify, with artwork and controls. The detail page adds the timeline, volume and album.
 
