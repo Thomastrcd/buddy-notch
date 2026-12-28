@@ -218,6 +218,7 @@ final class NotchController {
     private var swipeAxis: Bool?          // true = horizontal (row scroll / page swipe), false = let it scroll
     private var swipeVelocity: CGFloat = 0
     private var lastSwipe = Date.distantPast
+    private var lastWheel = Date.distantPast
 
     /// Safety net: if the gesture's "ended" never arrives (island closed, focus change…), settle the page anyway.
     private func settleSwipe() {
@@ -249,6 +250,20 @@ final class NotchController {
     private func pageSwipe(_ e: NSEvent) -> NSEvent? {
         let m = model
         guard m.mode == .expanded, m.tab == .home, !m.editingHome, !m.jiggle, m.detail == nil, !m.showSetup else { return e }
+        // Mouse wheel (no gesture phases, unlike a trackpad): one notch flips one page.
+        // Shift + wheel still scrolls a row wider than the island.
+        if e.phase == [] && e.momentumPhase == [] {
+            if e.modifierFlags.contains(.shift) { return e }
+            let raw = abs(e.scrollingDeltaY) >= abs(e.scrollingDeltaX) ? e.scrollingDeltaY : e.scrollingDeltaX
+            let d = e.isDirectionInvertedFromDevice ? -raw : raw      // physical direction, whatever "natural scrolling" says
+            guard abs(d) > 0.1, m.pages.count > 1, Date().timeIntervalSince(lastWheel) > 0.35 else { return nil }
+            lastWheel = Date()
+            let target = max(0, min(m.pages.count - 1, m.pageIndex + (d < 0 ? 1 : -1)))   // down / right → next
+            if target != m.pageIndex {
+                withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { m.pageIndex = target }
+            }
+            return nil
+        }
         if e.momentumPhase != [] { return owning ? nil : e }   // inertia: the row keeps it, never switches page
         if e.phase == .began || e.phase == .mayBegin { swipeAxis = nil; owning = false; swipeVelocity = 0 }
         if swipeAxis == nil, e.phase == .changed || e.phase == .began {

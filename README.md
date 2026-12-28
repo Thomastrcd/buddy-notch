@@ -27,7 +27,7 @@ Releases are built by GitHub Actions: pushing a tag `vX.Y.Z` builds, signs and p
   - Keeps the Mac awake while an agent works.
 - **Home pages:**
   - Several pages ("Accueil", "Santé", "Dev"…), each with its own widgets and theme.
-  - Trackpad paging and iPhone-like jiggle editing.
+  - Paging with a two-finger swipe, the mouse wheel (one notch, one page) or the page dots; iPhone-like jiggle editing.
   - Widgets: Agents, Music, Weather, Agenda, Reminders, Note, Pomodoro, Clock, Batteries, Countdown, Stocks, System (with fan control), GitHub, YAZIO, Hevy and Mirror. Each has several looks and a detail page: see [the widget reference](docs/reference/widgets.md).
   - Themes, including animated ones and Liquid Glass.
 - **System:**
