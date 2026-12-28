@@ -238,7 +238,9 @@ final class NotchController {
         guard model.pageDrag != 0, !dragging else { return }
         if wheelPulling {
             // Wheel at rest: spring back, never flip (flipping happens on enough pressure).
-            guard Date().timeIntervalSince(lastSwipe) > 0.9 else { return }
+            // A real page waits a moment for the next notch; the rubber band at the first / last page doesn't.
+            let rubber = (model.pageDrag > 0 && model.pageIndex == 0) || (model.pageDrag < 0 && model.pageIndex == model.pages.count - 1)
+            guard Date().timeIntervalSince(lastSwipe) > (rubber ? 0.2 : 0.9) else { return }
             wheelPulling = false; wheelPressure = 0
             withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { model.pageDrag = 0 }
             return
@@ -342,12 +344,15 @@ final class NotchController {
             if edgeSince == nil { edgeSince = Date() }
             let dwelt = Date().timeIntervalSince(edgeSince!) > 0.25
             let mayTurn = wheelPressure != 0 || dwelt || (step > 0 && burstAtEnd) || (step < 0 && burstAtStart)
-            if mayTurn {
-                let before = wheelPressure
+            if wheelPressure != 0 && (step > 0) != (wheelPressure > 0) {
+                wheelPressure = 0                          // turned back: let go of the page at once
+            } else if mayTurn {
                 // Each event counts 20–40 pt whatever the device's step size, so a few notches turn the page
                 // with any wheel, and no single huge free-spin event decides alone.
                 wheelPressure += (step > 0 ? 1 : -1) * min(40, max(20, abs(step)))
-                if before != 0 && (wheelPressure > 0) != (before > 0) { wheelPressure = 0 }   // turned back
+                // No page on that side (first / last): only a small rubber band, nothing to build up.
+                let none = (wheelPressure < 0 && m.pageIndex == 0) || (wheelPressure > 0 && m.pageIndex == m.pages.count - 1)
+                if none { wheelPressure = max(-40, min(40, wheelPressure)) }
             }
         }
         if abs(x - wheelX) > 0.5 {
