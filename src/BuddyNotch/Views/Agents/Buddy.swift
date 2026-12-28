@@ -228,33 +228,17 @@ final class LumiHost: NSView {
             buddy.zPosition = lane == 1 ? 2 : 0
             let range = max(0, slot - bw * 1.3) / 2
             let roam = (bw * 0.7)...max(bw * 0.7, bounds.width - bw * 0.7)
-            var glideFrom: CGFloat?
             var x: CGFloat
             if let wd = world {
-                if let saved = worldX[b.agent] { x = saved } else {
-                    // Just opened: glides from its closed-island spot out into the band.
-                    let from = entrySpot(i)
-                    let far = max(40, wd.notch.lowerBound - IslandModel.ear - 30)
-                    let spot = CGFloat.random(in: min(36, far)...far)
-                    x = i % 2 == 0 ? spot : bounds.width - spot
-                    glideFrom = from
-                    worldX[b.agent] = x
-                    Self.closedX[b.agent] = x - wd.entry
-                }
+                // One position, open or closed: opening moves nobody.
+                _ = wd
+                x = worldX[b.agent] ?? entrySpot(i)
             } else if let saved = worldX[b.agent] {
-                // Closing: one that was out in the open band glides back into the closed island.
-                x = min(max(saved, roam.lowerBound), roam.upperBound)
-                if abs(saved - x) > 0.5 { glideFrom = saved; worldX[b.agent] = x }
+                // Past the notch (pushed into the right ear as the island closed): stays there, walks back later.
+                if let sn = sneak, saved > sn.notch.upperBound { x = saved }
+                else { x = min(max(saved, roam.lowerBound), roam.upperBound) }
             } else { x = home - range }
             buddy.position = CGPoint(x: x, y: laneY(lane))
-            if let from = glideFrom {
-                let g = CASpringAnimation(keyPath: "position.x")
-                g.fromValue = from; g.toValue = x
-                g.mass = 1; g.stiffness = 90; g.damping = 15
-                g.duration = g.settlingDuration
-                buddy.add(g, forKey: "glide")
-                buddy.transform = CATransform3DMakeScale((x >= from ? 1 : -1) * ls, ls, 1)   // looks where it goes
-            }
             if lane == 0 { buddy.opacity *= 0.85 }
 
             func legLayer(_ x: CGFloat) -> CALayer {
@@ -340,7 +324,7 @@ final class LumiHost: NSView {
                                       lo: 16, hi: bounds.width - 16, size: size, bw: bw, bh: bh, leg: leg)
                     actors[b.agent] = actor
                     _ = wd
-                    DispatchQueue.main.asyncAfter(deadline: .now() + (glideFrom != nil ? 1.4 : 0.4) + phase * 3) { [weak self] in self?.live(actor, gen) }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4 + phase * 3) { [weak self] in self?.live(actor, gen) }
                 } else {
                     // The whole row is theirs: they cross and pass each other.
                     let actor = Actor(key: b.agent, buddy: buddy, body: body, eyes: eyes, legs: [left, right],
