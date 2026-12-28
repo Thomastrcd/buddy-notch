@@ -119,7 +119,8 @@ final class NotchController {
             return (max(120, r.minX - l.maxX), screen.safeAreaInsets.top, true)
         }
         let bar = screen.frame.maxY - screen.visibleFrame.maxY
-        return (80, max(22, min(bar, 40)), false)
+        // No notch: draw one, sized like the MacBook's, in the middle of the menu bar.
+        return (185, max(24, min(bar, 40)), false)
     }
 
     private func panelFrame(_ screen: NSScreen) -> NSRect {
@@ -163,7 +164,7 @@ final class NotchController {
         let top = model.notchH
         if !model.hasNotch {
             // No notch: the empty middle of the menu bar is the trigger.
-            return NSRect(x: screen.frame.midX - 100, y: screen.frame.maxY - top, width: 200, height: top)
+            return NSRect(x: screen.frame.midX - model.notchW / 2, y: screen.frame.maxY - top, width: model.notchW, height: top)
         }
         if let l = screen.auxiliaryTopLeftArea, let r = screen.auxiliaryTopRightArea {
             return NSRect(x: l.maxX, y: screen.frame.maxY - top, width: r.minX - l.maxX, height: top)

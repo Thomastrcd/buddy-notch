@@ -130,7 +130,6 @@ struct IslandRoot: View {
                     .opacity(lit && style == .halo ? (0.35 + 0.35 * g) * k : 0))
                 .animation(island, value: mode)
                 .shadow(color: Color.black.opacity(mode == .closed || lit ? 0 : 0.4), radius: 14, y: 3)
-                .opacity(!m.hasNotch && mode == .closed ? 0 : 1)
                 .padding(.top, m.topInset)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
