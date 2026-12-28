@@ -28,7 +28,8 @@ final class IslandModel: ObservableObject {
     @Published var notchH: CGFloat
     /// false on a screen without a notch: the island hangs under the menu bar as a capsule.
     @Published var hasNotch = true
-    var topInset: CGFloat { hasNotch ? 0 : notchH + 6 }
+    /// The island always hangs from the top edge, over the menu bar on screens without a notch.
+    var topInset: CGFloat { 0 }
     /// Settings store. Swapped for a throwaway suite while the docs demo renders (never touches real pages).
     static var defaults = UserDefaults(suiteName: "local.buddy-notch") ?? .standard
     @Published var openMode: OpenMode = OpenMode(rawValue: defaults.string(forKey: "openMode") ?? "") ?? .instant {
@@ -616,7 +617,7 @@ final class IslandModel: ObservableObject {
             return CGSize(width: 580, height: notchH + 168)
         }
     }
-    func shoulder(_ m: IslandMode) -> CGFloat { m == .closed || !hasNotch ? 0 : 8 }
+    func shoulder(_ m: IslandMode) -> CGFloat { m == .closed ? 0 : 8 }
     func bottomRadius(_ m: IslandMode) -> CGFloat {
         switch m {
         case .closed: return 9

@@ -20,7 +20,7 @@ struct IslandRoot: View {
         let mode = m.mode
         let size = m.size(mode)
         let s = m.shoulder(mode)
-        let shape = IslandShape(bottomRadius: m.bottomRadius(mode), shoulder: s, roundTop: !m.hasNotch)
+        let shape = IslandShape(bottomRadius: m.bottomRadius(mode), shoulder: s, roundTop: false)
 
         // Clock-driven glow (no @State): pulses only while a permission waits.
         let perm = mode == .permission
