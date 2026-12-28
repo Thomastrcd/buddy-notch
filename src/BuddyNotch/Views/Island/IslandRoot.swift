@@ -84,22 +84,25 @@ struct IslandRoot: View {
                         Color.clear.glassEffect(.regular.tint(.black.opacity(0.38)), in: shape)
                             .overlay(shape.stroke(LinearGradient(colors: [.white.opacity(0.0), .white.opacity(0.35), .white.opacity(0.12)],
                                                                  startPoint: .top, endPoint: .bottom), lineWidth: 1))
+                            .transition(.offset(y: 0.01))
                     } else {
                         shape.fill(Color.black)
                     }
-                    if mode == .expanded { HomeBackdrop(m: m) }
+                    if mode == .expanded { HomeBackdrop(m: m).transition(.offset(y: 0.01)) }   // no fade on close either
                     content(mode)
                         .padding(.horizontal, s)
                         .id(mode)
                         .transition(soft ? .opacity.animation(.easeInOut(duration: 0.45)) : .asymmetric(
                             insertion: m.closing
                                 // Closing: what comes back (closed island) fades in once the open content is mostly gone.
-                                ? .opacity.animation(.easeOut(duration: 0.25).delay(0.14))
+                                ? .opacity.animation(.easeOut(duration: 0.15).delay(0.32))
                                 : .opacity.combined(with: .scale(scale: 0.98, anchor: .top))
                                     .animation(.easeOut(duration: 0.3).delay(0.1)),
                             // The open island fades out while drawing in a little, the mirror of its opening.
+                            // Closing the open island: no fade, the content stays and the island closes over it
+                            // (an imperceptible offset keeps it alive for the closing animation).
                             removal: mode == .expanded
-                                ? .opacity.combined(with: .scale(scale: 0.96, anchor: .top)).animation(.easeOut(duration: 0.22))
+                                ? .offset(y: 0.01)
                                 : .opacity.animation(.easeIn(duration: 0.08))))
                 }
                 .frame(width: w, height: size.height)
