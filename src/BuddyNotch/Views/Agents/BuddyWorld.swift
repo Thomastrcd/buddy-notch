@@ -530,12 +530,22 @@ extension LumiHost {
                 layer.position.x = to
                 layer.transform = CATransform3DMakeScale((to > from ? 1 : -1) * k, k, 1)
             }
-            // Pushed by the edge: SwiftUI's spring(response: 0.5, dampingFraction: 0.9) as a Core Animation spring.
-            let w0 = 2 * Double.pi / 0.5
-            let g = CASpringAnimation(keyPath: "position.x")
-            g.fromValue = from; g.toValue = to
-            g.mass = 1; g.stiffness = CGFloat(w0 * w0); g.damping = CGFloat(2 * 0.9 * w0)
-            g.duration = g.settlingDuration
+            // Stays put until the closing edge reaches it, then is pushed along with it. The edge follows SwiftUI's
+            // spring(response: 0.5, dampingFraction: 0.9), sampled here.
+            let leftSide = to > from
+            let open = leftSide ? bw * 0.7 : bounds.width - bw * 0.7       // where the edge leaves room for it, open
+            let w0 = 2 * Double.pi / 0.5, z = 0.9, wd0 = w0 * (1 - z * z).squareRoot()
+            func progress(_ t: Double) -> Double { 1 - exp(-z * w0 * t) * (cos(wd0 * t) + z * w0 / wd0 * sin(wd0 * t)) }
+            let d = 0.9, steps = 45
+            var xs: [NSNumber] = []
+            for i in 0...steps {
+                let t = d * Double(i) / Double(steps)
+                let wall = open + (to - open) * CGFloat(progress(t))
+                xs.append(NSNumber(value: Double(leftSide ? max(from, wall) : min(from, wall))))
+            }
+            xs[xs.count - 1] = NSNumber(value: Double(to))
+            let g = CAKeyframeAnimation(keyPath: "position.x")
+            g.values = xs; g.duration = d; g.calculationMode = .linear
             layer.add(g, forKey: "squeeze")
         }
     }
