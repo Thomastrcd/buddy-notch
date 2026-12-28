@@ -21,7 +21,7 @@ Releases are built by GitHub Actions: pushing a tag `vX.Y.Z` builds, signs and p
 ## Features
 
 - **Agents:**
-  - Live status per AI (one buddy each), still walking along the top of the open island.
+  - Live status per AI: one buddy each, with a life of its own (wanders, looks around, hops, sits, stretches, yawns, dances to your music, dozes when done), still walking along the top of the open island.
   - Claude permission and question prompts answered in the notch, with auto-approve per session.
   - Launch animation when a new agent session starts, and an end-of-task recap.
   - Keeps the Mac awake while an agent works.

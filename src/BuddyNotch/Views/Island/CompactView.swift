@@ -47,7 +47,7 @@ struct CompactView: View {
         case .denied:    Image(systemName: "xmark.circle.fill").foregroundColor(.red).font(.system(size: 15))
         case .idle:
             if !m.sessions.isEmpty {
-                LumiRow(sessions: m.sessions, size: 13)
+                LumiRow(sessions: m.sessions, size: 13, music: m.music.playing)
             } else {
                 Artwork(image: m.music.artwork, size: 20)
             }
