@@ -347,7 +347,9 @@ final class NotchController {
         }
         if abs(x - wheelX) > 0.5 {
             wheelX = x
-            if glide || abs(step) > 40 { withAnimation(.easeOut(duration: 0.22)) { m.rowScroll.scrollTo(x: x) } }
+            // Every wheel event glides toward the running target: mixing instant moves with a glide in flight
+            // made the row teleport (smooth-scroll mice send tiny steps and huge free-spin ones together).
+            if glide { withAnimation(.easeOut(duration: 0.2)) { m.rowScroll.scrollTo(x: x) } }
             else { m.rowScroll.scrollTo(x: x) }
         }
         var past = wheelPressure * 0.7
@@ -377,7 +379,7 @@ final class NotchController {
             let raw = abs(e.scrollingDeltaY) >= abs(e.scrollingDeltaX) ? e.scrollingDeltaY : e.scrollingDeltaX
             let d = e.isDirectionInvertedFromDevice ? -raw : raw      // physical direction, whatever "natural scrolling" says
             guard abs(d) > 0.01 else { return nil }
-            rowScroll(by: -(e.hasPreciseScrollingDeltas ? d : d * 48), glide: !e.hasPreciseScrollingDeltas, pages: true)
+            rowScroll(by: -(e.hasPreciseScrollingDeltas ? d : d * 48), glide: true, pages: true)
             return nil
         }
         // Vertical gestures (smooth-scrolling mice like Logitech's, or two fingers up / down): same as the wheel,
