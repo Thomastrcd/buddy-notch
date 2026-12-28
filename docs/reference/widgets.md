@@ -4,7 +4,7 @@ Every widget has several looks (sizes) and a detail page: click a card to open i
 
 | Widget | Looks | Data source |
 |---|---|---|
-| [Agents](#agents) | standard · count · wide | Agent hooks (Claude Code, Codex, Cursor, Copilot CLI) |
+| [Agents](#agents) | standard · count · wide | Agent hooks (Claude Code, Codex, Cursor, Copilot CLI, Antigravity) |
 | [Music](#music) | standard · small · art | Music or Spotify (Automation) |
 | [Weather](#weather) | standard · small · wide | wttr.in, city setting or Location Services |
 | [Agenda](#agenda) | standard · small · wide | Calendar |

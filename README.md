@@ -1,6 +1,6 @@
 # Buddy Notch
 
-A living MacBook notch for AI coding agents. Claude Code, GitHub Copilot CLI, Codex and Cursor each get a little buddy under the camera. It walks while the agent works, jumps when it needs you and rests when it is done. Hover the notch to open an island with widgets, the clipboard, a file shelf and tools. Agent permissions and questions can be answered right from it.
+A living MacBook notch for AI coding agents. Claude Code, GitHub Copilot CLI, Codex, Cursor and Antigravity each get a little buddy under the camera. It walks while the agent works, jumps when it needs you and rests when it is done. Hover the notch to open an island with widgets, the clipboard, a file shelf and tools. Agent permissions and questions can be answered right from it.
 
 ![Buddy Notch home page](docs/images/home-aurora.png)
 
@@ -11,7 +11,7 @@ Needs macOS 26 or later on an Apple silicon Mac.
 1. Download `BuddyNotch.dmg` from the latest [release](https://github.com/Thomastrcd/buddy-notch/releases/latest), open it and drag **Buddy Notch** into **Applications**.
 2. Open it. The app isn't notarized by Apple, so macOS blocks the first launch: go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway** (once).
 3. Hover the notch. The orange **réglages** pill opens the quick setup:
-   - **Brancher tes agents IA**: one click adds the hooks to Claude Code, Codex, Cursor and Copilot CLI (your other settings stay, a `*.buddy-backup` copy is kept).
+   - **Brancher tes agents IA**: one click adds the hooks to Claude Code, Codex, Cursor, Copilot CLI and Antigravity (your other settings stay, a `*.buddy-backup` copy is kept).
    - Start at login, then the macOS permissions you want (keys, calendar, dictation…). Why each one: [docs/explanation/permissions.md](docs/explanation/permissions.md).
 
 To build the app yourself: `./build.sh --app` makes `build/Buddy Notch.app` and `build/BuddyNotch.dmg`. Tests: `./tests/run.sh`.
@@ -73,6 +73,7 @@ Then connect your agents with the templates in [`hooks/`](hooks/):
 | Copilot CLI | copy `hooks/copilot.json` to `~/.copilot/hooks/` |
 | Codex | `hooks/codex.json` → `~/.codex/hooks.json` |
 | Cursor | `hooks/cursor.json` → `~/.cursor/hooks.json` |
+| Antigravity | merge `hooks/antigravity.json` into `~/.gemini/config/hooks.json` (status only: Antigravity has no permission-request hook) |
 
 The island's quick setup (orange "réglages" pill) walks through the macOS permissions: Input Monitoring, Calendar, Reminders, Full Disk Access for notifications, and microphone + speech for dictation.
 
@@ -121,4 +122,4 @@ echo '{}' | python3 ~/.buddy-notch/buddy-send.py snapshot   # renders every page
 
 ## License
 
-[MIT](LICENSE). Claude, Claude Code, Codex, Cursor, GitHub Copilot, YAZIO and Hevy are trademarks of their owners; Buddy Notch works with them and is not affiliated with or endorsed by them. The Copilot icon is a GitHub Octicon ([MIT](src/icons/LICENSE-octicons.txt)).
+[MIT](LICENSE). Claude, Claude Code, Codex, Cursor, GitHub Copilot, Google Antigravity, YAZIO and Hevy are trademarks of their owners; Buddy Notch works with them and is not affiliated with or endorsed by them. The Copilot icon is a GitHub Octicon ([MIT](src/icons/LICENSE-octicons.txt)).
