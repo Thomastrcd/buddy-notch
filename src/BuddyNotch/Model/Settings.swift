@@ -15,7 +15,7 @@ import QuickLookThumbnailing
 
 /// Every feature that can be turned off in the settings window (all on by default).
 enum Feature: String, CaseIterable, Identifiable {
-    case permissions, questions, autoApprove, recap, keepAwake
+    case permissions, questions, autoApprove, recap, keepAwake, arrival
     case clipboard, copyEcho, shelfDrop, screenshots
     case volumeHUD, battery, capsLock
     case lightPermission, lightLevels, sounds
@@ -30,6 +30,7 @@ enum Feature: String, CaseIterable, Identifiable {
         case .questions: return "Répondre aux questions de Claude"
         case .autoApprove: return "Bouton « Toujours » (auto-approve)"
         case .recap: return "Récap de fin de tâche"
+        case .arrival: return "Animation quand un agent se lance"
         case .keepAwake: return "Garder le Mac éveillé pendant qu'un agent travaille"
         case .clipboard: return "Historique du presse-papiers"
         case .copyEcho: return "Animation à chaque copie"
@@ -53,7 +54,7 @@ enum Feature: String, CaseIterable, Identifiable {
         }
     }
     static let sections: [(String, [Feature])] = [
-        ("Agents", [.permissions, .questions, .autoApprove, .recap, .keepAwake]),
+        ("Agents", [.permissions, .questions, .autoApprove, .arrival, .recap, .keepAwake]),
         ("Fichiers et copies", [.clipboard, .copyEcho, .shelfDrop, .screenshots, .instantShots, .airdropCord]),
         ("Indicateurs", [.volumeHUD, .battery, .capsLock, .meetingSoon]),
         ("Écrans", [.allScreens, .hideFullscreen]),

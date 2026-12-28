@@ -145,6 +145,7 @@ struct IslandRoot: View {
         case .echo:       EchoView(m: m)
         case .level:      LevelView(m: m)
         case .recap:      RecapView(m: m)
+        case .arrival:    ArrivalView(m: m)
         case .notice:     NoticeView(m: m)
         case .noticeFull: NoticeFullView(m: m).padding(.top, m.notchH + 8)
         case .dictation:  DictationView(m: m)

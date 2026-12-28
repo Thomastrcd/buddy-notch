@@ -126,7 +126,7 @@ final class LumiHost: NSView {
     @objc private func occlusionChanged() { if window?.occlusionState.contains(.visible) == true { rebuild() } }
 
     /// Each AI has its own colour; the state shows in how it moves and in a small badge.
-    private static func color(_ agent: String) -> NSColor {
+    static func color(_ agent: String) -> NSColor {
         switch agent {
         case "claude": return NSColor(red: 0.85, green: 0.47, blue: 0.34, alpha: 1)   // terracotta
         case "copilot": return NSColor(red: 0.62, green: 0.5, blue: 1, alpha: 1)      // violet

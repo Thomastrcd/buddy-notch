@@ -496,7 +496,7 @@ final class NotchController {
         let mouse = NSEvent.mouseLocation
         let notch = notchRect(screen)
         // Hover target: the notch, or the whole visible pill when something runs (compact, echo, level…).
-        let pill: Set<IslandMode> = [.compact, .echo, .level, .recap, .notice, .noticeFull]
+        let pill: Set<IslandMode> = [.compact, .echo, .level, .recap, .arrival, .notice, .noticeFull]
         let trigger = !model.hovering && pill.contains(model.mode) ? islandRect(screen).union(notch) : notch
         if !model.hovering { openTrigger = trigger }
 

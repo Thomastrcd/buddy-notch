@@ -77,6 +77,14 @@ struct LevelHUD: Equatable {
     }
 }
 
+/// A new agent session just started: the island plays its launch animation.
+struct Arrival: Equatable {
+    let agent: String
+    let name: String
+    let project: String
+    let at: Date
+}
+
 struct Recap: Equatable {
     let agent: String
     let name: String

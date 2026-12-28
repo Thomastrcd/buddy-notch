@@ -13,7 +13,7 @@ import Foundation
 import SQLite3
 import QuickLookThumbnailing
 
-enum IslandMode: Equatable { case closed, compact, echo, recap, notice, noticeFull, level, expanded, prompter, drop, permission, dictation }
+enum IslandMode: Equatable { case closed, compact, echo, recap, arrival, notice, noticeFull, level, expanded, prompter, drop, permission, dictation }
 
 struct Notice: Equatable {
     let title: String
@@ -36,6 +36,15 @@ final class IslandModel: ObservableObject {
         didSet { Self.defaults.set(openMode.rawValue, forKey: "openMode") }
     }
     @Published private(set) var recap: Recap?
+    @Published private(set) var arrival: Arrival?
+    private var arrivalTimer: Timer?
+    /// Plays the launch animation for a session that just appeared.
+    func showArrival(_ a: Arrival) {
+        guard request == nil, !hovering, !quiet, on(.arrival) else { return }
+        arrival = a
+        arrivalTimer?.invalidate()
+        arrivalTimer = Timer.scheduledTimer(withTimeInterval: 2.8, repeats: false) { [weak self] _ in self?.arrival = nil }
+    }
 
     // Auto-approve: sessions the user trusted ("Toujours"); cleared when the session ends.
     @Published var trusted: Set<String> = []
@@ -490,6 +499,9 @@ final class IslandModel: ObservableObject {
                                          state: st, message: message, since: now, updated: now,
                                          cwd: cwd == "/" ? "" : cwd), at: 0)
             i = 0
+            if st != .done {
+                showArrival(Arrival(agent: agent, name: sessions[0].name, project: sessions[0].project, at: now))
+            }
         }
         // Turn stats for the recap card.
         if st != .done && sessions[i].turnStart == nil { sessions[i].turnStart = now; sessions[i].tools = 0 }
@@ -606,6 +618,7 @@ final class IslandModel: ObservableObject {
         if hovering { return .expanded }
         if level != nil { return .level }
         if notice != nil { return .notice }
+        if arrival != nil { return .arrival }
         if recap != nil { return .recap }
         if echo != nil { return .echo }
         if quiet { return .closed }   // meeting: nothing but permissions and hover
@@ -619,6 +632,7 @@ final class IslandModel: ObservableObject {
         case .compact:    return CGSize(width: notchW + 2 * Self.ear, height: notchH)
         case .echo, .level: return CGSize(width: notchW + 2 * Self.echoEar, height: notchH)
         case .recap:      return CGSize(width: max(400, notchW + 2 * Self.echoEar), height: notchH + 60)
+        case .arrival:    return CGSize(width: max(440, notchW + 2 * Self.echoEar), height: notchH + 66)
         case .notice:     return CGSize(width: max(560, notchW + 2 * Self.echoEar), height: notchH + 76)
         case .noticeFull: return CGSize(width: max(620, notchW + 2 * Self.echoEar), height: notchH + 200)
         case .dictation:  return CGSize(width: max(460, notchW + 2 * Self.echoEar), height: notchH + 46)
@@ -640,7 +654,7 @@ final class IslandModel: ObservableObject {
         switch m {
         case .closed: return 9
         case .compact, .echo, .level: return 13
-        case .recap, .prompter, .drop, .notice, .noticeFull, .dictation: return 22
+        case .recap, .arrival, .prompter, .drop, .notice, .noticeFull, .dictation: return 22
         case .expanded, .permission: return 28
         }
     }
