@@ -22,7 +22,7 @@ enum Feature: String, CaseIterable, Identifiable {
     case pasteEcho, systemHUD, appNotices
     case meetingSoon, instantShots, airdropCord
     case dictation
-    case allScreens
+    case allScreens, hideFullscreen
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -49,13 +49,14 @@ enum Feature: String, CaseIterable, Identifiable {
         case .airdropCord: return "Fichiers AirDrop reçus sur la corde"
         case .dictation: return "Dictée : maintiens ⌥ droite, parle, relâche"
         case .allScreens: return "Sur tous les écrans : l'île suit la souris d'un écran à l'autre"
+        case .hideFullscreen: return "Masquer quand une app est en plein écran (sauf si un agent attend)"
         }
     }
     static let sections: [(String, [Feature])] = [
         ("Agents", [.permissions, .questions, .autoApprove, .recap, .keepAwake]),
         ("Fichiers et copies", [.clipboard, .copyEcho, .shelfDrop, .screenshots, .instantShots, .airdropCord]),
         ("Indicateurs", [.volumeHUD, .battery, .capsLock, .meetingSoon]),
-        ("Écrans", [.allScreens]),
+        ("Écrans", [.allScreens, .hideFullscreen]),
         ("Lumière et sons", [.lightPermission, .lightLevels, .sounds]),
         ("Système (demande l'accès Accessibilité)", [.pasteEcho, .systemHUD, .appNotices, .dictation]),
     ]

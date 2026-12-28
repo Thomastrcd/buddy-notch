@@ -43,6 +43,24 @@ final class NotchController {
     /// Screen the island lives on: the notched one, or the one under the mouse with "all screens".
     private var screen: NSScreen!
 
+    /// An app is full screen on that screen: one of its normal windows covers the whole display, menu bar included.
+    /// (Window bounds need no Screen Recording permission, only titles do.)
+    private func fullscreenApp(on s: NSScreen) -> Bool {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+                as? [[String: Any]], let mainH = NSScreen.screens.first?.frame.height else { return false }
+        let f = s.frame
+        let target = CGRect(x: f.minX, y: mainH - f.maxY, width: f.width, height: f.height)   // CG: top-left origin
+        let me = ProcessInfo.processInfo.processIdentifier
+        return list.contains { w in
+            guard (w[kCGWindowLayer as String] as? Int) == 0, (w[kCGWindowOwnerPID as String] as? pid_t) != me,
+                  let d = w[kCGWindowBounds as String] as? NSDictionary,
+                  let b = CGRect(dictionaryRepresentation: d as CFDictionary) else { return false }
+            return b.integral == target.integral
+        }
+    }
+    private var hiddenForFullscreen = false
+    private var fullscreenChecked = Date.distantPast
+
     private func targetScreen() -> NSScreen {
         guard model.on(.allScreens), NSScreen.screens.count > 1 else { return notchedScreen() }
         let p = NSEvent.mouseLocation
@@ -309,6 +327,20 @@ final class NotchController {
             if t.frame != screen.frame { place(t) }
         }
         let screen = self.screen!
+        // Full-screen app on this display: stay out of the way (a waiting permission still shows).
+        if Date().timeIntervalSince(fullscreenChecked) > 0.5 {
+            fullscreenChecked = Date()
+            let hide = model.on(.hideFullscreen) && !model.hovering && fullscreenApp(on: screen)
+            if hide != hiddenForFullscreen { hiddenForFullscreen = hide }
+        }
+        let hidden = hiddenForFullscreen && model.request == nil
+        let alpha: CGFloat = hidden ? 0 : 1
+        if panel.alphaValue != alpha { panel.alphaValue = alpha; cord.alphaValue = alpha }
+        if hidden {
+            if !panel.ignoresMouseEvents { panel.ignoresMouseEvents = true }
+            if !cord.ignoresMouseEvents { cord.ignoresMouseEvents = true }
+            return
+        }
         let mouse = NSEvent.mouseLocation
         let notch = notchRect(screen)
         // Hover target: the notch, or the whole visible pill when something runs (compact, echo, level…).
