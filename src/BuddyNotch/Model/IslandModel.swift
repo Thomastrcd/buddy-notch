@@ -37,6 +37,8 @@ final class IslandModel: ObservableObject {
     }
     @Published private(set) var recap: Recap?
     @Published private(set) var arrival: Arrival?
+    /// Open island: the buddy row has glided from its closed spot to the top band.
+    @Published var walkersOpen = false
     private var arrivalTimer: Timer?
     /// Plays the launch animation for a session that just appeared.
     func showArrival(_ a: Arrival) {

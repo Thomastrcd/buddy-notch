@@ -19,7 +19,7 @@ struct ArrivalView: View {
                     ZStack(alignment: .topLeading) {
                         portal(t, color).position(x: home, y: ground)
                         dust(t, color, x: home, ground: ground)
-                        buddy(t, color, size: g.size, home: home, ground: ground)
+                        buddy(t, color, agent: a.agent, size: g.size, home: home, ground: ground)
                         title(a, t, color)
                             .padding(.leading, 116)
                             .frame(width: g.size.width, height: g.size.height - m.notchH, alignment: .leading)
@@ -73,10 +73,31 @@ struct ArrivalView: View {
             .position(x: x + side * d, y: ground - 2 - lift)
     }
 
-    private func buddy(_ t: Double, _ c: Color, size: CGSize, home: CGFloat, ground: CGFloat) -> some View {
+    // Figure proportions: those of the CALayer walkers (body 1.1 × 0.95, legs 0.55, in units of their size).
+    static let bw: CGFloat = 28, bh: CGFloat = 28 / 1.1 * 0.95, leg: CGFloat = 28 / 1.1 * 0.55
+
+    /// Where this agent's walker appears in the closed island (feet position and scale), in this view's
+    /// coordinates: same maths as CompactView → LumiRow (size 13, centred in the left ear) → LumiHost
+    /// (slot per agent, the walk starting at home − range).
+    private func notchSpot(agent: String, width: CGFloat) -> (x: CGFloat, y: CGFloat, scale: CGFloat) {
+        let size: CGFloat = 13
+        let buddies = LumiRow.buddies(m.sessions)
+        let n = max(1, buddies.count)
+        let i = CGFloat(buddies.firstIndex { $0.agent == agent } ?? 0)
+        let rowW = max(size * 4.6, CGFloat(n) * size * 2.2)
+        let slot = rowW / CGFloat(n)
+        let walkerW = size * 1.1
+        let start = slot * (i + 0.5) - max(0, slot - walkerW * 1.3) / 2
+        let earCentre = width / 2 - m.notchW / 2 - IslandModel.ear / 2   // both islands are centred on the notch
+        let x = earCentre - rowW / 2 + start
+        let walkerH = size * 0.95 + size * 0.55
+        return (x, m.notchH / 2 + walkerH / 2, walkerW / Self.bw)
+    }
+
+    private func buddy(_ t: Double, _ c: Color, agent: String, size: CGSize, home: CGFloat, ground: CGFloat) -> some View {
         // Feet position, squash / stretch, eyes and legs for the moment t.
         var x = home, y = ground + 40, sx: CGFloat = 1, sy: CGFloat = 1, legs = 0.0, scale: CGFloat = 1
-        var look: CGFloat = 0, blink = false, below = true
+        var look: CGFloat = 0, blink = false, below = true, glow = 1.0
         let top = ground - 36
         switch t {
         case ..<0.25: y = ground + 40
@@ -103,19 +124,22 @@ struct ArrivalView: View {
             sy = k < 0.15 ? 0.82 : 1.05
         case ..<2.3:                        // crouches before the big leap
             y = ground; below = false; sy = 0.78; sx = 1.18
-        default:                            // leaps up into the notch, shrinking to a notch buddy's size
+        default:                            // leaps up into the notch, landing exactly where its walker starts
             below = false
-            let k = ease(p(t, 2.3, 2.78))
-            let tx = size.width / 2 - m.notchW / 2 - 26, ty = m.notchH * 0.62
-            x = home + (tx - home) * CGFloat(k)
-            y = ground + (ty - ground) * CGFloat(k) - CGFloat(28 * sin(.pi * k))
-            scale = 1 - 0.55 * CGFloat(k); sy = 1.12; sx = 0.92; legs = -20
+            let k = ease(p(t, 2.3, 2.75))
+            let end = notchSpot(agent: agent, width: size.width)
+            x = home + (end.x - home) * CGFloat(k)
+            y = ground + (end.y - ground) * CGFloat(k) - CGFloat(30 * sin(.pi * k))
+            scale = 1 - (1 - end.scale) * CGFloat(k)
+            // Stretched in the air, back to the walker's exact shape and gaze on arrival.
+            let air = CGFloat(sin(.pi * k))
+            sy = 1 + 0.14 * air; sx = 1 - 0.08 * air; legs = -20 * Double(air)
+            look = 1.15 * CGFloat(k); glow = 1 - k
         }
-        let bw: CGFloat = 28, bh: CGFloat = 24, leg: CGFloat = 12
-        return BuddyFigure(color: c, bw: bw, bh: bh, leg: leg, look: look, blink: blink, legs: legs)
+        return BuddyFigure(color: c, bw: Self.bw, bh: Self.bh, leg: Self.leg, look: look, blink: blink, legs: legs, glow: glow)
             .scaleEffect(x: sx * scale, y: sy * scale, anchor: .bottom)
-            .frame(width: bw * 1.4, height: bh + leg)
-            .position(x: x, y: y - (bh + leg) / 2)
+            .frame(width: Self.bw * 1.4, height: Self.bh + Self.leg)
+            .position(x: x, y: y - (Self.bh + Self.leg) / 2)
             // Still inside the portal: hide what is under the floor.
             .mask(alignment: .top) {
                 Rectangle().frame(height: below ? ground : 10_000)
@@ -151,6 +175,7 @@ struct BuddyFigure: View {
     var look: CGFloat = 0          // -1 left … 1 right
     var blink = false
     var legs: Double = 0           // swing angle, degrees
+    var glow: Double = 1
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -159,11 +184,11 @@ struct BuddyFigure: View {
                 legView.rotationEffect(.degrees(-legs), anchor: .top)
             }
             .offset(y: bh - bw * 0.1)
-            RoundedRectangle(cornerRadius: bw * 0.46, style: .continuous).fill(color)
+            RoundedRectangle(cornerRadius: bw * 0.46, style: .circular).fill(color)
                 .frame(width: bw, height: bh)
                 .overlay {
                     ZStack {
-                        HStack(spacing: bw * 0.2) {
+                        HStack(spacing: bw * 0.15) {    // eye centres 0.28 bw apart, as on the walkers
                             eye; eye
                         }
                         .offset(x: look * bw * 0.12, y: -bh * 0.08)
@@ -173,7 +198,7 @@ struct BuddyFigure: View {
                         .offset(y: bh * 0.12)
                     }
                 }
-                .shadow(color: color.opacity(0.7), radius: 6)
+                .shadow(color: color.opacity(0.7 * glow), radius: 6)
         }
         .frame(width: bw, height: bh + leg, alignment: .top)
     }
@@ -183,9 +208,9 @@ struct BuddyFigure: View {
     }
     private var eye: some View {
         Capsule().fill(Color.black.opacity(0.85))
-            .frame(width: bw * 0.13, height: blink ? bh * 0.04 : bh * 0.24)
+            .frame(width: bw * 0.13, height: blink ? bh * 0.04 : bh * 0.22)
     }
     private var cheek: some View {
-        Capsule().fill(Color.pink.opacity(0.5)).frame(width: bw * 0.14, height: bw * 0.08)
+        Capsule().fill(Color(nsColor: .systemPink).opacity(0.45)).frame(width: bw * 0.14, height: bw * 0.08)
     }
 }

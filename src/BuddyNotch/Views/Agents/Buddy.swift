@@ -276,22 +276,31 @@ final class LumiHost: NSView {
     }
 }
 
-/// Open island: the running agents keep walking along its top band, left of the notch, where the
-/// closed island showed them.
+/// Open island: the running agents keep walking along its top band, left of the notch. On opening, the
+/// row glides from where the closed island showed it (left ear, centred) to its wider spot along the band,
+/// same size all along, so the buddies never jump.
 struct TopWalkers: View {
     @ObservedObject var m: IslandModel
     var body: some View {
         let buddies = LumiRow.buddies(m.sessions)
         if !buddies.isEmpty {
             GeometryReader { g in
-                let ear = max(60, (g.size.width - m.notchW) / 2 - 34)   // room between the corner and the notch
-                LumiLayers(buddies: buddies, size: min(12, m.notchH * 0.34))
-                    .frame(width: ear, height: m.notchH)
-                    .padding(.leading, 26)
+                let size: CGFloat = 13                                    // the closed island's buddy size
+                let rowW = max(size * 4.6, CGFloat(buddies.count) * size * 2.2)
+                // Closed island: row centred in the left ear (both islands are centred on the notch).
+                let closedX = g.size.width / 2 - m.notchW / 2 - IslandModel.ear / 2 - rowW / 2
+                let ear = max(rowW, (g.size.width - m.notchW) / 2 - 34)  // room between the corner and the notch
+                LumiLayers(buddies: buddies, size: size)
+                    .frame(width: m.walkersOpen ? ear : rowW, height: m.notchH)
+                    .offset(x: m.walkersOpen ? 26 : closedX)
                     .help(m.sessions.map { "\($0.name) · \($0.project)" }.joined(separator: "\n"))
             }
             .frame(height: m.notchH)
-            .transition(.opacity)
+            .onAppear {
+                m.walkersOpen = false
+                withAnimation(.spring(response: 0.6, dampingFraction: 0.82).delay(0.04)) { m.walkersOpen = true }
+            }
+            .onDisappear { m.walkersOpen = false }
         }
     }
 }
