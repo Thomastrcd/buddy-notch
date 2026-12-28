@@ -7,6 +7,13 @@ struct BuddyWorld: Equatable {
     var entry: CGFloat                // x of the closed island's buddy row
 }
 
+/// The closed island, in the buddy row's coordinates: the notch (a tunnel) and the right ear (the timer's side),
+/// where a buddy sometimes sneaks in.
+struct BuddySneak: Equatable {
+    var notch: ClosedRange<CGFloat>
+    var ear: ClosedRange<CGFloat>
+}
+
 /// A piece of scenery, and the layers its interactions animate.
 struct Prop {
     let x: CGFloat
@@ -17,8 +24,10 @@ extension LumiHost {
     // MARK: Lanes (depth)
 
     /// 0: back (smaller, dimmer, behind the props), 1: front.
-    func laneScale(_ lane: Int) -> CGFloat { lane == 0 ? 0.82 : 1 }
-    func laneY(_ lane: Int) -> CGFloat { bounds.midY + size * (lane == 0 ? -0.12 : 0.12) }
+    func laneScale(_ lane: Int) -> CGFloat { lane == 0 ? (world != nil ? 0.82 : 0.86) : 1 }
+    func laneY(_ lane: Int) -> CGFloat {
+        world != nil ? bounds.midY + size * (lane == 0 ? -0.12 : 0.12) : bounds.midY - (lane == 0 ? size * 0.16 : 0)
+    }
     /// Where props stand: between the two lanes' feet.
     var ground: CGFloat { bounds.midY + size * 0.68 }
 
@@ -28,6 +37,18 @@ extension LumiHost {
         let rowW = max(size * 4.6, n * size * 2.2), slot = rowW / n
         let range = max(0, slot - size * 1.1 * 1.3) / 2
         return (world?.entry ?? 0) + slot * (CGFloat(i) + 0.5) - range
+    }
+
+    /// Hides what is under the notch (soft edges), from x `from` to `to`: buddies fade into it like a tunnel.
+    func notchMask(_ notch: ClosedRange<CGFloat>, from: CGFloat, to: CGFloat) -> CALayer {
+        let mask = CAGradientLayer()
+        let w = to - from
+        mask.frame = CGRect(x: from, y: -40, width: w, height: bounds.height + 80)
+        mask.startPoint = CGPoint(x: 0, y: 0.5); mask.endPoint = CGPoint(x: 1, y: 0.5)
+        mask.colors = [NSColor.black, .black, .clear, .clear, .black, .black].map { $0.cgColor }
+        mask.locations = [0, notch.lowerBound - 4, notch.lowerBound + 8, notch.upperBound - 8, notch.upperBound + 4, to]
+            .map { NSNumber(value: Double(min(max(($0 - from) / w, 0), 1))) }
+        return mask
     }
 
     // MARK: Scenery
@@ -41,13 +62,7 @@ extension LumiHost {
         props = [:]
 
         // The notch is a tunnel: buddies fade into it and come out the other side.
-        let mask = CAGradientLayer()
-        mask.frame = bounds.insetBy(dx: 0, dy: -40)
-        mask.startPoint = CGPoint(x: 0, y: 0.5); mask.endPoint = CGPoint(x: 1, y: 0.5)
-        mask.colors = [NSColor.black, .black, .clear, .clear, .black, .black].map { $0.cgColor }
-        mask.locations = [0, (wd.notch.lowerBound - 4) / w, (wd.notch.lowerBound + 8) / w,
-                          (wd.notch.upperBound - 8) / w, (wd.notch.upperBound + 4) / w, 1].map { NSNumber(value: Double($0)) }
-        root.mask = mask
+        root.mask = notchMask(wd.notch, from: 0, to: w)
 
         let wood = NSColor(red: 0.62, green: 0.43, blue: 0.3, alpha: 1)
         func rect(_ x: CGFloat, _ y: CGFloat, _ rw: CGFloat, _ rh: CGFloat, _ c: NSColor, _ r: CGFloat = 0.5) -> CALayer {
@@ -259,7 +274,7 @@ extension LumiHost {
         let tap = CABasicAnimation(keyPath: "position.y")
         tap.byValue = -a.size * 0.05; tap.isAdditive = true
         tap.duration = 0.09; tap.autoreverses = true; tap.repeatDuration = 2.6
-        a.body.add(tap, forKey: "type")
+        a.buddy.add(tap, forKey: "type")
         a.legs.forEach { $0.add(keys("transform.rotation.z", [0, 0.12, -0.08, 0.12, 0], nil, 0.5), forKey: "fidget") }
         let flick = keys("opacity", [0.85, 1, 0.55, 1, 0.75, 1], nil, 0.65)
         flick.repeatCount = 4
@@ -336,6 +351,7 @@ extension LumiHost {
         let from = a.buddy.position.x
         var to = from + .random(in: -30...30)
         if let wd { to = from < wd.notch.lowerBound ? min(max(to, a.lo), wd.notch.lowerBound - 14) : min(max(to, wd.notch.upperBound + 14), a.hi) }
+        else { to = min(max(to, a.lo), a.hi) }
         let dw = walk(a, to: to)
         let k = laneScale(lane), d = max(0.7, dw)
         let old = a.buddy.transform
@@ -408,5 +424,67 @@ extension LumiHost {
         t.add(g, forKey: "float")
         root.addSublayer(t)
         DispatchQueue.main.asyncAfter(deadline: .now() + delay + 1.2) { t.removeFromSuperlayer() }
+    }
+
+    // MARK: Sneaking (closed island)
+
+    /// Not really allowed on the timer's side: slips through the notch, tiptoes out on the right, faint and
+    /// small, looks around, then hurries back.
+    func sneakOut(_ a: Actor) -> Double {
+        guard let sn = sneak else { return walk(a) }
+        let gen = generation
+        let inX = sn.notch.lowerBound + 9, outX = sn.notch.upperBound - 6
+        let peek = sn.notch.upperBound + .random(in: 6...13)
+        let d1 = walk(a, to: inX)
+        let dash = 0.8, tip = Double(abs(peek - outX) / (a.size * 0.9)) * 1.6 + 0.4
+        let home = CGFloat.random(in: a.lo...a.hi)
+        func after(_ t: Double, _ f: @escaping () -> Void) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + t) { [weak self] in
+                guard let self, gen == self.generation else { return }
+                f()
+            }
+        }
+        // Under the notch, unseen: switch to "sneaking" (back lane, faint).
+        after(d1) {
+            let k = self.laneScale(0)
+            self.set(a.buddy) {
+                a.buddy.transform = CATransform3DMakeScale(k, k, 1)
+                a.buddy.position = CGPoint(x: outX, y: self.laneY(1) + a.size * 0.05)
+                a.buddy.opacity = 0.42
+                a.buddy.zPosition = 0
+            }
+            let d = CABasicAnimation(keyPath: "position.x"); d.fromValue = inX; d.toValue = outX; d.duration = dash
+            a.buddy.add(d, forKey: "walk")
+        }
+        // Tiptoes out beside the timer (slow, small steps), glances back…
+        after(d1 + dash) {
+            _ = self.walk(a, to: peek, speed: 0.55)
+        }
+        after(d1 + dash + tip) {
+            let back = -a.bw * 0.22
+            a.eyes.forEach { $0.add(self.keys("position.x", [0, back, back, 0], [0, 0.2, 0.8, 1], 1.1, additive: true), forKey: "look") }
+        }
+        // …and hurries back home.
+        let hurry = Double(abs(peek - outX) / (a.size * 0.9)) * 0.35 + 0.2
+        after(d1 + dash + tip + 1.2) {
+            _ = self.walk(a, to: outX, speed: 2.4)
+        }
+        after(d1 + dash + tip + 1.2 + hurry) {
+            let lane = self.worldLane[a.key] ?? 1, k = self.laneScale(lane)
+            self.set(a.buddy) {
+                a.buddy.position = CGPoint(x: inX, y: self.laneY(lane))
+                a.buddy.transform = CATransform3DMakeScale(-k, k, 1)
+                a.buddy.opacity = lane == 0 ? 0.85 : 1
+                a.buddy.zPosition = lane == 1 ? 2 : 0
+            }
+            let d = CABasicAnimation(keyPath: "position.x"); d.fromValue = outX; d.toValue = inX; d.duration = dash * 0.6
+            a.buddy.add(d, forKey: "walk")
+        }
+        after(d1 + dash + tip + 1.2 + hurry + dash * 0.6) {
+            _ = self.walk(a, to: home, speed: 1.6)
+        }
+        worldX[a.key] = home
+        let d6 = Double(abs(home - inX) / (a.size * 0.9)) * 0.85 / 1.6 + 0.3
+        return d1 + dash + tip + 1.2 + hurry + dash * 0.6 + d6
     }
 }

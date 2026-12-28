@@ -106,9 +106,22 @@ final class SocketServer {
             DispatchQueue.main.async { [weak self] in self?.onSnapshot?() }
             close(fd)
 
+        case "closedshots":   // debug: 10 captures of the island as it is (closed), notch-closed-N.png
+            DispatchQueue.main.async {
+                for n in 0..<10 {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.7 * Double(n)) {
+                        guard let v = NSApp.windows.first(where: { $0 is NSPanel && $0.isVisible })?.contentView,
+                              let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return }
+                        v.cacheDisplay(in: v.bounds, to: rep)
+                        if let png = rep.representation(using: .png, properties: [:]) { writeDebugPNG(png, "notch-closed-\(n).png") }
+                    }
+                }
+            }
+            close(fd)
+
         case "buddydemo":  // debug: every buddy plays each behaviour in turn, named under it
             DispatchQueue.main.async {
-                LumiHost.demoStart = Date(); LumiHost.demoUntil = Date().addingTimeInterval(60)
+                LumiHost.demoStart = Date(); LumiHost.demoUntil = Date().addingTimeInterval(180)
                 NotificationCenter.default.post(name: LumiHost.demoNote, object: nil)
             }
             close(fd)
