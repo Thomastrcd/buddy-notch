@@ -45,6 +45,16 @@ final class NotchController {
 
     /// An app is full screen on that screen: one of its normal windows covers the whole display, menu bar included.
     /// (Window bounds need no Screen Recording permission, only titles do.)
+    /// The mouse went to a screen with a full-screen app: the island stays where it was (checked at most once a second).
+    private var fullscreenCache: (frame: NSRect, at: Date, full: Bool)?
+    private func fullscreenTarget(_ s: NSScreen) -> Bool {
+        guard model.on(.hideFullscreen) else { return false }
+        if let c = fullscreenCache, c.frame == s.frame, Date().timeIntervalSince(c.at) < 1 { return c.full }
+        let full = fullscreenApp(on: s)
+        fullscreenCache = (s.frame, Date(), full)
+        return full
+    }
+
     private func fullscreenApp(on s: NSScreen) -> Bool {
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
                 as? [[String: Any]], let mainH = NSScreen.screens.first?.frame.height else { return false }
@@ -476,7 +486,7 @@ final class NotchController {
         if model.on(.allScreens) || screen.frame != notchedScreen().frame,
            !model.hovering, NSEvent.pressedMouseButtons == 0, !model.prompterPlaying {
             let t = targetScreen()
-            if t.frame != screen.frame { place(t) }
+            if t.frame != screen.frame, !fullscreenTarget(t) { place(t) }
         }
         let screen = self.screen!
         // Full-screen app on this display: stay out of the way (a waiting permission still shows).
