@@ -34,7 +34,7 @@ extension LumiHost {
     func entrySpot(_ i: Int) -> CGFloat {
         let n = CGFloat(max(1, current.count))
         let rowW = max(size * 4.6, n * size * 2.2), slot = rowW / n
-        let range = max(0, slot - size * 1.1 * 1.3) / 2
+        let range = max(0, slot - size * Self.bodyW * 1.3) / 2
         let agent = i < current.count ? current[i].agent : ""
         // Where it was in the closed island (it may have wandered off its slot there).
         return (world?.entry ?? 0) + (Self.closedX[agent] ?? slot * (CGFloat(i) + 0.5) - range)
@@ -203,20 +203,23 @@ extension LumiHost {
         return p
     }
 
-    /// AirPods while music plays: a little white bud with its stem on each side of the head.
+    /// AirPods while music plays: a white bud on each side of the head, stem pointing down.
     func headphones(on body: CALayer, bw: CGFloat, bh: CGFloat) {
-        for cx in [0.0, 1.0] {
-            let pod = CALayer()
-            pod.bounds = CGRect(x: 0, y: 0, width: bw * 0.2, height: bw * 0.2)
-            pod.cornerRadius = bw * 0.1
-            pod.position = CGPoint(x: bw * CGFloat(cx), y: bh * 0.36)
-            pod.backgroundColor = NSColor.white.cgColor
+        for side in [-1.0, 1.0] {
+            let x = bw / 2 + CGFloat(side) * bw * 0.49
             let stem = CALayer()
-            stem.bounds = CGRect(x: 0, y: 0, width: bw * 0.075, height: bh * 0.3)
-            stem.cornerRadius = bw * 0.0375
+            stem.bounds = CGRect(x: 0, y: 0, width: bw * 0.07, height: bh * 0.26)
+            stem.cornerRadius = bw * 0.035
             stem.anchorPoint = CGPoint(x: 0.5, y: 0)
-            stem.position = CGPoint(x: bw * CGFloat(cx) + (cx == 0 ? bw * 0.04 : -bw * 0.04), y: bh * 0.38)
+            stem.position = CGPoint(x: x - CGFloat(side) * bw * 0.03, y: bh * 0.44)
+            stem.transform = CATransform3DMakeRotation(CGFloat(side) * 0.12, 0, 0, 1)
             stem.backgroundColor = NSColor.white.cgColor
+            let pod = CALayer()
+            pod.bounds = CGRect(x: 0, y: 0, width: bw * 0.16, height: bw * 0.16)
+            pod.cornerRadius = bw * 0.08
+            pod.position = CGPoint(x: x, y: bh * 0.42)
+            pod.backgroundColor = NSColor.white.cgColor
+            pod.borderColor = NSColor(white: 0.75, alpha: 1).cgColor; pod.borderWidth = bw * 0.015
             body.addSublayer(stem)
             body.addSublayer(pod)
         }

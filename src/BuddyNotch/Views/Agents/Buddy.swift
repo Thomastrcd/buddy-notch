@@ -106,6 +106,8 @@ struct LumiLayers: NSViewRepresentable {
 }
 
 final class LumiHost: NSView {
+    /// Buddy proportions, in units of its size: a big round body (room for a face and AirPods) on short legs.
+    static let bodyW: CGFloat = 1.32, bodyH: CGFloat = 1.14, legL: CGFloat = 0.32
     var music = false { didSet { if music != oldValue { rebuild() } } }
     var world: BuddyWorld? { didSet { if world != oldValue { rebuild() } } }
     var sneak: BuddySneak? { didSet { if sneak != oldValue { rebuild() } } }
@@ -204,7 +206,7 @@ final class LumiHost: NSView {
             let phase = Double(i) * 0.23
             let out = st == .attention
             let k: CGFloat = out ? 1.15 : (waiting ? 0.9 : 1)
-            let bw = size * 1.1 * k, bh = size * 0.95 * k, leg = size * 0.55 * k
+            let bw = size * Self.bodyW * k, bh = size * Self.bodyH * k, leg = size * Self.legL * k
             let c = Self.color(b.agent)
 
             // Little buddy: round body, two eyes, two legs. Flipped coordinates (y down).
@@ -230,9 +232,9 @@ final class LumiHost: NSView {
             func legLayer(_ x: CGFloat) -> CALayer {
                 let l = CALayer()
                 l.backgroundColor = NSColor.white.cgColor          // bright legs: visible on the black notch
-                l.cornerRadius = bw * 0.11
+                l.cornerRadius = bw * 0.085
                 l.anchorPoint = CGPoint(x: 0.5, y: 0)          // swing from the hip
-                l.bounds = CGRect(x: 0, y: 0, width: bw * 0.22, height: leg + bw * 0.1)
+                l.bounds = CGRect(x: 0, y: 0, width: bw * 0.17, height: leg + bw * 0.1)
                 l.position = CGPoint(x: x, y: bh - bw * 0.1)
                 return l
             }
@@ -244,6 +246,14 @@ final class LumiHost: NSView {
             body.frame = CGRect(x: 0, y: 0, width: bw, height: bh)
             body.backgroundColor = c.cgColor
             body.cornerRadius = bw * 0.46
+            // Soft shading: lit from above, a little darker underneath (gives it volume).
+            let shade = CAGradientLayer()
+            shade.frame = CGRect(x: 0, y: 0, width: bw, height: bh)
+            shade.cornerRadius = bw * 0.46
+            shade.colors = [NSColor.white.withAlphaComponent(0.28), NSColor.white.withAlphaComponent(0),
+                            NSColor.black.withAlphaComponent(0), NSColor.black.withAlphaComponent(0.16)].map { $0.cgColor }
+            shade.locations = [0, 0.4, 0.6, 1]
+            body.addSublayer(shade)
             buddy.addSublayer(body)
 
             let eyeW = bw * 0.13, eyeH = bh * (st == .done ? 0.06 : 0.22)

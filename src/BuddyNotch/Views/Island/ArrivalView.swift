@@ -73,8 +73,8 @@ struct ArrivalView: View {
             .position(x: x + side * d, y: ground - 2 - lift)
     }
 
-    // Figure proportions: those of the CALayer walkers (body 1.1 × 0.95, legs 0.55, in units of their size).
-    static let bw: CGFloat = 28, bh: CGFloat = 28 / 1.1 * 0.95, leg: CGFloat = 28 / 1.1 * 0.55
+    // Figure proportions: those of the CALayer walkers.
+    static let bw: CGFloat = 28, bh: CGFloat = 28 / LumiHost.bodyW * LumiHost.bodyH, leg: CGFloat = 28 / LumiHost.bodyW * LumiHost.legL
 
     /// Where this agent's walker appears in the closed island (feet position and scale), in this view's
     /// coordinates: same maths as CompactView → LumiRow (size 13, centred in the left ear) → LumiHost
@@ -86,11 +86,11 @@ struct ArrivalView: View {
         let i = CGFloat(buddies.firstIndex { $0.agent == agent } ?? 0)
         let rowW = max(size * 4.6, CGFloat(n) * size * 2.2)
         let slot = rowW / CGFloat(n)
-        let walkerW = size * 1.1
+        let walkerW = size * LumiHost.bodyW
         let start = slot * (i + 0.5) - max(0, slot - walkerW * 1.3) / 2
         let earCentre = width / 2 - m.notchW / 2 - IslandModel.ear / 2   // both islands are centred on the notch
         let x = earCentre - rowW / 2 + start
-        let walkerH = size * 0.95 + size * 0.55
+        let walkerH = size * (LumiHost.bodyH + LumiHost.legL)
         return (x, m.notchH / 2 + walkerH / 2, walkerW / Self.bw)
     }
 
@@ -205,7 +205,7 @@ struct BuddyFigure: View {
     }
 
     private var legView: some View {
-        Capsule().fill(Color.white).frame(width: bw * 0.22, height: leg + bw * 0.1)
+        Capsule().fill(Color.white).frame(width: bw * 0.17, height: leg + bw * 0.1)
     }
     private var eye: some View {
         Capsule().fill(Color.black.opacity(0.85))
