@@ -95,8 +95,8 @@ struct IslandRoot: View {
                             insertion: m.closing
                                 // Closing: what comes back (closed island) fades in once the open content is mostly gone.
                                 ? .opacity.animation(.easeOut(duration: 0.25).delay(0.14))
-                                : .opacity.combined(with: .scale(scale: 0.96, anchor: .top))
-                                    .animation(.easeOut(duration: 0.22).delay(0.08)),
+                                : .opacity.combined(with: .scale(scale: 0.98, anchor: .top))
+                                    .animation(.easeOut(duration: 0.3).delay(0.1)),
                             // The open island fades out while drawing in a little, the mirror of its opening.
                             removal: mode == .expanded
                                 ? .opacity.combined(with: .scale(scale: 0.96, anchor: .top)).animation(.easeOut(duration: 0.22))
@@ -137,7 +137,9 @@ struct IslandRoot: View {
                 .background(shape.fill(light).blur(radius: 26).scaleEffect(1.06, anchor: .top)
                     .opacity(lit && style == .halo ? (0.35 + 0.35 * g) * k : 0))
                 .animation(m.afterArrival ? .spring(response: 0.75, dampingFraction: 0.9)
-                           : m.closing ? .spring(response: 0.48, dampingFraction: 0.92) : island, value: mode)
+                           : m.closing ? .spring(response: 0.48, dampingFraction: 0.92)
+                           // Opening: gentle, no overshoot.
+                           : mode == .expanded ? .spring(response: 0.5, dampingFraction: 0.9) : island, value: mode)
                 .shadow(color: Color.black.opacity(mode == .closed || lit ? 0 : 0.4), radius: 14, y: 3)
                 .padding(.top, m.topInset)
             }
