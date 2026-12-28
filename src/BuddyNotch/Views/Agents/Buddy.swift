@@ -275,3 +275,23 @@ final class LumiHost: NSView {
         }
     }
 }
+
+/// Open island: the running agents keep walking along its top band, left of the notch, where the
+/// closed island showed them.
+struct TopWalkers: View {
+    @ObservedObject var m: IslandModel
+    var body: some View {
+        let buddies = LumiRow.buddies(m.sessions)
+        if !buddies.isEmpty {
+            GeometryReader { g in
+                let ear = max(60, (g.size.width - m.notchW) / 2 - 34)   // room between the corner and the notch
+                LumiLayers(buddies: buddies, size: min(12, m.notchH * 0.34))
+                    .frame(width: ear, height: m.notchH)
+                    .padding(.leading, 26)
+                    .help(m.sessions.map { "\($0.name) · \($0.project)" }.joined(separator: "\n"))
+            }
+            .frame(height: m.notchH)
+            .transition(.opacity)
+        }
+    }
+}

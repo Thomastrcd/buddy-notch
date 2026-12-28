@@ -152,6 +152,7 @@ struct IslandRoot: View {
         case .prompter:   PrompterView(m: m).padding(.top, m.notchH + 6)
         case .drop:       DropZoneView(m: m).padding(.top, m.notchH + 8)
         case .expanded:   ExpandedView(m: m).padding(.top, m.notchH + 8)
+                              .overlay(alignment: .top) { TopWalkers(m: m) }
         case .permission: PermissionView(m: m).padding(.top, m.notchH + 8)
         }
     }
