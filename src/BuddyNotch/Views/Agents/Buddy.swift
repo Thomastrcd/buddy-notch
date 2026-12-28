@@ -110,8 +110,20 @@ final class LumiHost: NSView {
     var world: BuddyWorld? { didSet { if world != oldValue { rebuild() } } }
     var sneak: BuddySneak? { didSet { if sneak != oldValue { rebuild() } } }
     // World mode state, kept across rebuilds (keyed by agent).
-    var worldX: [String: CGFloat] = [:]
-    var worldLane: [String: Int] = [:]
+    // The closed island's row is recreated each time the island closes: its spots live on (shared), so the
+    // buddies are where they were, and the open island's world starts from them.
+    static var closedX: [String: CGFloat] = [:]
+    static var closedLane: [String: Int] = [:]
+    private var ownX: [String: CGFloat] = [:]
+    private var ownLane: [String: Int] = [:]
+    var worldX: [String: CGFloat] {
+        get { sneak != nil ? Self.closedX : ownX }
+        set { if sneak != nil { Self.closedX = newValue } else { ownX = newValue } }
+    }
+    var worldLane: [String: Int] {
+        get { sneak != nil ? Self.closedLane : ownLane }
+        set { if sneak != nil { Self.closedLane = newValue } else { ownLane = newValue } }
+    }
     var actors: [String: Actor] = [:]
     var props: [String: Prop] = [:]
     var ballX: CGFloat?
@@ -200,7 +212,7 @@ final class LumiHost: NSView {
             buddy.opacity = waiting && !out ? 0.55 : 1
             // Two depth lanes (back: smaller, dimmer, behind): they pass in front of / behind each other.
             // A new buddy starts in front, where the launch animation lands.
-            let lane = worldLane[b.agent] ?? (world != nil && i % 2 == 1 ? 0 : 1)
+            let lane = worldLane[b.agent] ?? (world != nil ? Self.closedLane[b.agent] ?? 1 : 1)
             worldLane[b.agent] = lane
             let ls = laneScale(lane)
             buddy.transform = CATransform3DMakeScale(ls, ls, 1)
@@ -449,18 +461,21 @@ extension LumiHost {
         w.fromValue = from; w.toValue = to; w.duration = d
         w.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         a.buddy.add(w, forKey: "walk")
-        let stepT = 0.22 / Double(speed.squareRoot())
+        // Whole steps only, so legs and bounce end at rest exactly when it stops (no snap).
+        let steps = max(1, (d / (0.22 / Double(speed.squareRoot()) * 2)).rounded())
+        let stepT = d / steps / 2
         for (n, l) in a.legs.enumerated() {
-            let sw = CABasicAnimation(keyPath: "transform.rotation.z")
-            sw.fromValue = -0.45; sw.toValue = 0.45
-            sw.duration = stepT; sw.autoreverses = true; sw.repeatDuration = d
-            sw.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-            sw.beginTime = CACurrentMediaTime() + (n == 0 ? 0 : stepT)
+            // From rest and back to rest each step, legs opposite.
+            let sw = CAKeyframeAnimation(keyPath: "transform.rotation.z")
+            let s = n == 0 ? 0.45 : -0.45
+            sw.values = [0, s, 0, -s, 0]
+            sw.duration = stepT * 2; sw.repeatCount = Float(steps)
+            sw.timingFunctions = Array(repeating: CAMediaTimingFunction(name: .easeInEaseOut), count: 4)
             l.add(sw, forKey: "step")
         }
         let bob = CABasicAnimation(keyPath: "position.y")
-        bob.byValue = -a.size * 0.07; bob.isAdditive = true
-        bob.duration = stepT / 2; bob.autoreverses = true; bob.repeatDuration = d
+        bob.fromValue = 0; bob.toValue = -a.size * 0.07; bob.isAdditive = true   // from 0: additive on the model value
+        bob.duration = stepT / 2; bob.autoreverses = true; bob.repeatCount = Float(steps * 2)
         a.buddy.add(bob, forKey: "bob")               // the whole buddy bounces: legs keep their length
         return d
     }
@@ -552,7 +567,7 @@ extension LumiHost {
         sway.repeatCount = 3
         a.body.add(sway, forKey: "dance")
         let bob = CABasicAnimation(keyPath: "position.y")
-        bob.byValue = -a.size * 0.22; bob.isAdditive = true
+        bob.fromValue = 0; bob.toValue = -a.size * 0.22; bob.isAdditive = true   // from 0: additive on the model value
         bob.duration = beat / 2; bob.autoreverses = true; bob.repeatCount = 6
         bob.timingFunction = CAMediaTimingFunction(name: .easeOut)
         a.buddy.add(bob, forKey: "danceBob")

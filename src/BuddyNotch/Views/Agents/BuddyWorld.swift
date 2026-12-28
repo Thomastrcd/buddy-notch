@@ -24,19 +24,20 @@ extension LumiHost {
     // MARK: Lanes (depth)
 
     /// 0: back (smaller, dimmer, behind the props), 1: front.
-    func laneScale(_ lane: Int) -> CGFloat { lane == 0 ? (world != nil ? 0.82 : 0.86) : 1 }
-    func laneY(_ lane: Int) -> CGFloat {
-        world != nil ? bounds.midY + size * (lane == 0 ? -0.12 : 0.12) : bounds.midY - (lane == 0 ? size * 0.16 : 0)
-    }
+    /// Same in the closed and the open island, so nothing jumps when it opens or closes.
+    func laneScale(_ lane: Int) -> CGFloat { lane == 0 ? 0.86 : 1 }
+    func laneY(_ lane: Int) -> CGFloat { bounds.midY - (lane == 0 ? size * 0.16 : 0) }
     /// Where props stand: between the two lanes' feet.
-    var ground: CGFloat { bounds.midY + size * 0.68 }
+    var ground: CGFloat { bounds.midY + size * 0.62 }
 
     /// The closed island's spot of buddy i, in the band (same maths as the closed row).
     func entrySpot(_ i: Int) -> CGFloat {
         let n = CGFloat(max(1, current.count))
         let rowW = max(size * 4.6, n * size * 2.2), slot = rowW / n
         let range = max(0, slot - size * 1.1 * 1.3) / 2
-        return (world?.entry ?? 0) + slot * (CGFloat(i) + 0.5) - range
+        let agent = i < current.count ? current[i].agent : ""
+        // Where it was in the closed island (it may have wandered off its slot there).
+        return (world?.entry ?? 0) + (Self.closedX[agent] ?? slot * (CGFloat(i) + 0.5) - range)
     }
 
     /// Hides what is under the notch (soft edges), from x `from` to `to`: buddies fade into it like a tunnel.
@@ -273,7 +274,7 @@ extension LumiHost {
 
     private func type(_ a: Actor) {
         let tap = CABasicAnimation(keyPath: "position.y")
-        tap.byValue = -a.size * 0.05; tap.isAdditive = true
+        tap.fromValue = 0; tap.toValue = -a.size * 0.05; tap.isAdditive = true   // from 0: additive on the model value
         tap.duration = 0.09; tap.autoreverses = true; tap.repeatDuration = 2.6
         a.buddy.add(tap, forKey: "type")
         a.legs.forEach { $0.add(keys("transform.rotation.z", [0, 0.12, -0.08, 0.12, 0], nil, 0.5), forKey: "fidget") }
@@ -337,10 +338,12 @@ extension LumiHost {
         roll.fromValue = from; roll.toValue = to; roll.duration = 1.1
         roll.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.7, 0.3, 1)
         roll.beginTime = CACurrentMediaTime() + 0.12; roll.fillMode = .backwards
+        // Rolls (angle = distance / radius) and keeps the angle it ends on.
+        let a0 = atan2(ball.transform.m12, ball.transform.m11), a1 = a0 + (to - from) / 3
         let spin = CABasicAnimation(keyPath: "transform.rotation.z")
-        spin.byValue = (to - from) / 3; spin.duration = 1.1; spin.timingFunction = roll.timingFunction
-        spin.beginTime = roll.beginTime
-        set(ball) { ball.position.x = to }
+        spin.fromValue = a0; spin.toValue = a1; spin.duration = 1.1; spin.timingFunction = roll.timingFunction
+        spin.beginTime = roll.beginTime; spin.fillMode = .backwards
+        set(ball) { ball.position.x = to; ball.transform = CATransform3DMakeRotation(a1, 0, 0, 1) }
         ball.add(roll, forKey: "roll"); ball.add(spin, forKey: "spin")
     }
 
@@ -454,7 +457,8 @@ extension LumiHost {
             let k = self.laneScale(0)
             self.set(a.buddy) {
                 a.buddy.transform = CATransform3DMakeScale(k, k, 1)
-                a.buddy.position = CGPoint(x: outX, y: self.laneY(1) + a.size * 0.05)
+                // Smaller but feet on the same ground.
+                a.buddy.position = CGPoint(x: outX, y: self.laneY(1) + (1 - k) * (a.bh + a.leg) / 2)
                 a.buddy.opacity = 0.42
                 a.buddy.zPosition = 0
             }
