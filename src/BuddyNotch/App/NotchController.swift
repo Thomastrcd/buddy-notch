@@ -224,6 +224,8 @@ final class NotchController {
     private var swipeVelocity: CGFloat = 0
     private var lastSwipe = Date.distantPast
     private var lastFlip = Date.distantPast
+    private var lastWheelEvent = Date.distantPast
+    private var wheelX: CGFloat = 0
 
     /// Safety net: if the gesture's "ended" never arrives (island closed, focus change…), settle the page anyway.
     private func settleSwipe() {
@@ -307,10 +309,13 @@ final class NotchController {
             let raw = abs(e.scrollingDeltaY) >= abs(e.scrollingDeltaX) ? e.scrollingDeltaY : e.scrollingDeltaX
             let d = e.isDirectionInvertedFromDevice ? -raw : raw      // physical direction, whatever "natural scrolling" says
             guard abs(d) > 0.01, Date().timeIntervalSince(lastFlip) > 0.45 else { return nil }
-            let step = -(e.hasPreciseScrollingDeltas ? d : d * 36)   // wheel down / right → content moves left
+            let step = -(e.hasPreciseScrollingDeltas ? d : d * 48)   // wheel down / right → content moves left
             let width = m.size(.expanded).width
             let overflow = m.rowOverflow(m.pageIndex, visible: width - 28)
-            var x = m.rowX, past = -m.pageDrag
+            // Aim from the last target, not the live offset (which lags behind while the glide runs).
+            if Date().timeIntervalSince(lastWheelEvent) > 0.35 { wheelX = m.rowX }
+            lastWheelEvent = Date()
+            var x = wheelX, past = -m.pageDrag
             if past == 0 {
                 let want = x + step
                 x = min(max(want, 0), overflow)
@@ -319,7 +324,11 @@ final class NotchController {
                 past += step                                 // already pulling a page: keep pulling
                 if (past > 0) != (past - step > 0) && past != 0 { past = 0 }   // turned back: release the page
             }
-            if abs(x - m.rowX) > 0.5 { m.rowScroll.scrollTo(x: x); m.rowX = x }
+            if abs(x - wheelX) > 0.5 {
+                wheelX = x
+                if e.hasPreciseScrollingDeltas { m.rowScroll.scrollTo(x: x) }   // smooth-scroll mice already glide
+                else { withAnimation(.easeOut(duration: 0.22)) { m.rowScroll.scrollTo(x: x) } }
+            }
             let atStart = m.pageIndex == 0 && past < 0, atEnd = m.pageIndex == m.pages.count - 1 && past > 0
             if atStart || atEnd { past = max(-40, min(40, past)) }   // nothing there: small rubber band
             swipeVelocity = 0
@@ -328,7 +337,7 @@ final class NotchController {
                 withAnimation(.interactiveSpring(response: 0.18, dampingFraction: 0.9)) { m.pageDrag = -past }
             }
             // Far enough: flip now instead of waiting for the wheel to stop.
-            if abs(past) > width * 0.22 && !(atStart || atEnd) { finishSwipe(); lastFlip = Date() }
+            if abs(past) > width * 0.22 && !(atStart || atEnd) { finishSwipe(); lastFlip = Date(); wheelX = 0 }
             return nil
         }
         if e.momentumPhase != [] { return owning ? nil : e }   // inertia: the row keeps it, never switches page
