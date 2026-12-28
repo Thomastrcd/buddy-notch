@@ -92,9 +92,15 @@ struct IslandRoot: View {
                         .padding(.horizontal, s)
                         .id(mode)
                         .transition(soft ? .opacity.animation(.easeInOut(duration: 0.45)) : .asymmetric(
-                            insertion: .opacity.combined(with: .scale(scale: 0.96, anchor: .top))
-                                .animation(.easeOut(duration: 0.22).delay(0.08)),
-                            removal: .opacity.animation(.easeIn(duration: 0.08))))
+                            insertion: m.closing
+                                // Closing: what comes back (closed island) fades in once the open content is mostly gone.
+                                ? .opacity.animation(.easeOut(duration: 0.25).delay(0.14))
+                                : .opacity.combined(with: .scale(scale: 0.96, anchor: .top))
+                                    .animation(.easeOut(duration: 0.22).delay(0.08)),
+                            // The open island fades out while drawing in a little, the mirror of its opening.
+                            removal: mode == .expanded
+                                ? .opacity.combined(with: .scale(scale: 0.96, anchor: .top)).animation(.easeOut(duration: 0.22))
+                                : .opacity.animation(.easeIn(duration: 0.08))))
                 }
                 .frame(width: w, height: size.height)
                 .clipShape(shape)
@@ -130,7 +136,8 @@ struct IslandRoot: View {
                 // Halo style: a wide soft glow under the island.
                 .background(shape.fill(light).blur(radius: 26).scaleEffect(1.06, anchor: .top)
                     .opacity(lit && style == .halo ? (0.35 + 0.35 * g) * k : 0))
-                .animation(m.afterArrival ? .spring(response: 0.75, dampingFraction: 0.9) : island, value: mode)
+                .animation(m.afterArrival ? .spring(response: 0.75, dampingFraction: 0.9)
+                           : m.closing ? .spring(response: 0.48, dampingFraction: 0.92) : island, value: mode)
                 .shadow(color: Color.black.opacity(mode == .closed || lit ? 0 : 0.4), radius: 14, y: 3)
                 .padding(.top, m.topInset)
             }

@@ -37,6 +37,8 @@ final class IslandModel: ObservableObject {
     }
     @Published private(set) var recap: Recap?
     @Published private(set) var arrival: Arrival?
+    /// The island is closing (hover just ended): softer resize and fade, see IslandRoot.
+    @Published var closing = false
     /// The launch animation just ended: the island closes with a softer, slower handover.
     @Published var afterArrival = false
     /// Open island: the buddy row has glided from its closed spot to the top band.
@@ -383,7 +385,20 @@ final class IslandModel: ObservableObject {
 
     @Published var hovering = false {
         didSet {
-            if !hovering { mirrorOn = false; mirrorRing = false; tab = .home; clipQuery = ""; scrub = nil; detail = nil; editingHome = false; dragCard = nil; editHover = nil; jiggle = false; renamingPage = nil; pageDrag = 0; showSetup = false; iconPickerFor = nil; pageActionsFor = nil; newPageOpen = false }
+            if !hovering && oldValue {
+                // Stop what must stop now; reset what is on screen only once the closing animation is over,
+                // so the content doesn't change while it fades out.
+                mirrorOn = false; mirrorRing = false; scrub = nil; dragCard = nil; editHover = nil; pageDrag = 0
+                closing = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { [weak self] in
+                    guard let self else { return }
+                    self.closing = false
+                    guard !self.hovering else { return }
+                    self.tab = .home; self.clipQuery = ""; self.detail = nil; self.editingHome = false; self.jiggle = false
+                    self.renamingPage = nil; self.showSetup = false; self.iconPickerFor = nil; self.pageActionsFor = nil
+                    self.newPageOpen = false
+                }
+            }
             else if hovering != oldValue { applyPageTheme(); musicRefresh?(); yazioRefresh?(); ghRefresh?(); hevyRefresh?() }   // fresh data when the island opens
         }
     }
