@@ -46,7 +46,8 @@ extension LumiHost {
         mask.frame = CGRect(x: from, y: -40, width: w, height: bounds.height + 80)
         mask.startPoint = CGPoint(x: 0, y: 0.5); mask.endPoint = CGPoint(x: 1, y: 0.5)
         mask.colors = [NSColor.black, .black, .clear, .clear, .black, .black].map { $0.cgColor }
-        mask.locations = [0, notch.lowerBound - 4, notch.lowerBound + 8, notch.upperBound - 8, notch.upperBound + 4, to]
+        // The fade happens under the notch only: nothing outside it is ever half hidden.
+        mask.locations = [0, notch.lowerBound, notch.lowerBound + 5, notch.upperBound - 5, notch.upperBound, to]
             .map { NSNumber(value: Double(min(max(($0 - from) / w, 0), 1))) }
         return mask
     }
@@ -433,10 +434,14 @@ extension LumiHost {
     func sneakOut(_ a: Actor) -> Double {
         guard let sn = sneak else { return walk(a) }
         let gen = generation
-        let inX = sn.notch.lowerBound + 9, outX = sn.notch.upperBound - 6
-        let peek = sn.notch.upperBound + .random(in: 6...13)
+        // In and out are fully under the notch; the peek spot is fully outside it, beside the timer.
+        let inX = sn.notch.lowerBound + a.bw + 7, outX = sn.notch.upperBound - a.bw - 7
+        let out = sn.notch.upperBound + a.bw * 0.55 + 1
+        let peek = out + .random(in: 0...2.5)                     // stays just clear of the timer
         let d1 = walk(a, to: inX)
-        let dash = 0.8, tip = Double(abs(peek - outX) / (a.size * 0.9)) * 1.6 + 0.4
+        let dash = 0.8
+        let step = Double(abs(out - outX) / (a.size * 0.9 * 1.4)) * 0.85 + 0.3       // pops out briskly…
+        let tip = step + Double(abs(peek - out) / (a.size * 0.9 * 0.5)) * 0.85 + 0.3  // …then tiptoes a bit
         let home = CGFloat.random(in: a.lo...a.hi)
         func after(_ t: Double, _ f: @escaping () -> Void) {
             DispatchQueue.main.asyncAfter(deadline: .now() + t) { [weak self] in
@@ -458,14 +463,17 @@ extension LumiHost {
         }
         // Tiptoes out beside the timer (slow, small steps), glances back…
         after(d1 + dash) {
-            _ = self.walk(a, to: peek, speed: 0.55)
+            _ = self.walk(a, to: out, speed: 1.4)
+        }
+        after(d1 + dash + step) {
+            _ = self.walk(a, to: peek, speed: 0.5)
         }
         after(d1 + dash + tip) {
             let back = -a.bw * 0.22
             a.eyes.forEach { $0.add(self.keys("position.x", [0, back, back, 0], [0, 0.2, 0.8, 1], 1.1, additive: true), forKey: "look") }
         }
         // …and hurries back home.
-        let hurry = Double(abs(peek - outX) / (a.size * 0.9)) * 0.35 + 0.2
+        let hurry = Double(abs(peek - outX) / (a.size * 0.9 * 2.4)) * 0.85 + 0.3
         after(d1 + dash + tip + 1.2) {
             _ = self.walk(a, to: outX, speed: 2.4)
         }
