@@ -36,6 +36,7 @@ Releases are built by GitHub Actions: pushing a tag `vX.Y.Z` builds, signs and p
   - App notifications.
   - Next meeting under the camera.
   - Edge light.
+  - Works on every screen: the island follows the mouse from one display to another (setting "Écrans").
 - **Files:**
   - Clipboard history.
   - Drop shelf.
