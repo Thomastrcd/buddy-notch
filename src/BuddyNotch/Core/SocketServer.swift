@@ -18,6 +18,7 @@ final class SocketServer {
     var onShow:  ((String) -> Void)?
     var onClose: (() -> Void)?
     var onSnapshot: (() -> Void)?
+    var onCloseShots: (() -> Void)?
     var onDocShots: (() -> Void)?
     var onStatus: ((_ agent: String, _ state: String, _ session: String, _ cwd: String, _ message: String, _ event: String) -> Void)?
 
@@ -104,6 +105,10 @@ final class SocketServer {
 
         case "snapshot":   // debug: render the home of each page to ~/.buddy-notch/run/notch-snap-N.png
             DispatchQueue.main.async { [weak self] in self?.onSnapshot?() }
+            close(fd)
+
+        case "closeshots":   // debug: open the island, close it, capture the closing (notch-close-N.png)
+            DispatchQueue.main.async { [weak self] in self?.onCloseShots?() }
             close(fd)
 
         case "closedshots":   // debug: 10 captures of the island as it is (closed), notch-closed-N.png

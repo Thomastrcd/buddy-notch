@@ -437,6 +437,32 @@ final class NotchController {
         return owning ? nil : e
     }
 
+    /// Debug: open the island, then close it and save frames of the closing animation.
+    func debugCloseCapture() {
+        debugHold = true
+        panel.ignoresMouseEvents = true
+        setHover(true)
+        for n in 0..<10 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.07 * Double(n)) { [weak self] in
+                guard let v = self?.panel.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return }
+                v.cacheDisplay(in: v.bounds, to: rep)
+                if let png = rep.representation(using: .png, properties: [:]) { writeDebugPNG(png, "notch-open-\(n).png") }
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+            guard let self else { return }
+            self.setHover(false)
+            for n in 0..<10 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.07 * Double(n)) {
+                    guard let v = self.panel.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return }
+                    v.cacheDisplay(in: v.bounds, to: rep)
+                    if let png = rep.representation(using: .png, properties: [:]) { writeDebugPNG(png, "notch-close-\(n).png") }
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.debugHold = false; self.panel.ignoresMouseEvents = false }
+        }
+    }
+
     /// Debug: open the island on page 0, scroll its row / drag the page, and save what the real window draws.
     func debugCapture() {
         let m = model

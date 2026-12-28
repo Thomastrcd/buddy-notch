@@ -23,6 +23,10 @@ struct IslandRoot: View {
         let shape = IslandShape(bottomRadius: m.bottomRadius(mode), shoulder: s, roundTop: false)
         // Launch animation → closed island: the buddy sits where its walker appears, so crossfade in place.
         let soft = mode == .arrival || m.afterArrival
+        // Closing the open island: it shrinks to the closed size while still showing the open content (the opening in
+        // reverse); the closed island's content appears when it is done.
+        let closingOpen = m.closing && (mode == .compact || mode == .closed)
+        let shown: IslandMode = closingOpen ? .expanded : mode
 
         // Clock-driven glow (no @State): pulses only while a permission waits.
         let perm = mode == .permission
@@ -79,33 +83,29 @@ struct IslandRoot: View {
                 .animation(.easeInOut(duration: 0.3), value: lit)
 
                 ZStack(alignment: .top) {
-                    if mode == .expanded && m.theme.tokens.glass {
+                    if shown == .expanded && m.theme.tokens.glass {
                         // Liquid Glass: frosted, darkened glass slab (blurs what is behind) with a bright rim.
                         Color.clear.glassEffect(.regular.tint(.black.opacity(0.38)), in: shape)
                             .overlay(shape.stroke(LinearGradient(colors: [.white.opacity(0.0), .white.opacity(0.35), .white.opacity(0.12)],
                                                                  startPoint: .top, endPoint: .bottom), lineWidth: 1))
-                            .transition(.offset(y: 0.01))
                     } else {
                         shape.fill(Color.black)
                     }
-                    if mode == .expanded { HomeBackdrop(m: m).transition(.offset(y: 0.01)) }   // no fade on close either
-                    content(mode)
-                        .padding(.horizontal, s)
-                        .id(mode)
+                    if shown == .expanded { HomeBackdrop(m: m) }
+                    content(shown)
+                        .padding(.horizontal, closingOpen ? m.shoulder(.expanded) : s)
+                        // While closing, the open content keeps its full size: the island shrinks over it.
+                        .frame(width: closingOpen ? m.size(.expanded).width + 2 * m.shoulder(.expanded) : nil,
+                               height: closingOpen ? m.size(.expanded).height : nil, alignment: .top)
+                        .id(shown)
                         .transition(soft ? .opacity.animation(.easeInOut(duration: 0.45)) : .asymmetric(
-                            insertion: m.closing
-                                // Closing: what comes back (closed island) fades in once the open content is mostly gone.
-                                ? .opacity.animation(.easeOut(duration: 0.15).delay(0.32))
+                            insertion: shown == .compact || shown == .closed
+                                ? .opacity.animation(.easeOut(duration: 0.18))
                                 : .opacity.combined(with: .scale(scale: 0.98, anchor: .top))
                                     .animation(.easeOut(duration: 0.3).delay(0.1)),
-                            // The open island fades out while drawing in a little, the mirror of its opening.
-                            // Closing the open island: no fade, the content stays and the island closes over it
-                            // (an imperceptible offset keeps it alive for the closing animation).
-                            removal: mode == .expanded
-                                ? .offset(y: 0.01)
-                                : .opacity.animation(.easeIn(duration: 0.08))))
+                            removal: .opacity.animation(.easeIn(duration: 0.08))))
                 }
-                .frame(width: w, height: size.height)
+                .frame(width: w, height: size.height, alignment: .top)
                 .clipShape(shape)
                 .contentShape(shape)
                 .onTapGesture {
@@ -140,7 +140,7 @@ struct IslandRoot: View {
                 .background(shape.fill(light).blur(radius: 26).scaleEffect(1.06, anchor: .top)
                     .opacity(lit && style == .halo ? (0.35 + 0.35 * g) * k : 0))
                 .animation(m.afterArrival ? .spring(response: 0.75, dampingFraction: 0.9)
-                           : m.closing ? .spring(response: 0.48, dampingFraction: 0.92)
+                           : m.closing ? .spring(response: 0.5, dampingFraction: 0.9)      // the opening, in reverse
                            // Opening: gentle, no overshoot.
                            : mode == .expanded ? .spring(response: 0.5, dampingFraction: 0.9) : island, value: mode)
                 .shadow(color: Color.black.opacity(mode == .closed || lit ? 0 : 0.4), radius: 14, y: 3)
