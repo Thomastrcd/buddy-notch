@@ -6,6 +6,11 @@ on:
   pull_request:
   workflow_dispatch:   # manual re-run (e.g. after a runner-capacity cancel)
 
+# A newer push replaces a run still waiting for a macOS runner.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: macos-latest
