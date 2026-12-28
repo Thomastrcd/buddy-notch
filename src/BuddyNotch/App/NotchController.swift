@@ -238,7 +238,7 @@ final class NotchController {
         guard model.pageDrag != 0, !dragging else { return }
         if wheelPulling {
             // Wheel at rest: spring back, never flip (flipping happens on enough pressure).
-            guard Date().timeIntervalSince(lastSwipe) > 0.6 else { return }
+            guard Date().timeIntervalSince(lastSwipe) > 0.9 else { return }
             wheelPulling = false; wheelPressure = 0
             withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { model.pageDrag = 0 }
             return
@@ -263,6 +263,9 @@ final class NotchController {
             // Going back: land at the end of the previous page's row, like one continuous strip.
             if back {
                 m.rowScroll = ScrollPosition(edge: .trailing)
+                // That row was already at its end, so no scroll-geometry change will report it: set it here,
+                // or the next wheel step starts from 0 and the row teleports to its start.
+                m.rowX = m.rowOverflow(target, visible: width - 28)
                 m.rowAtEnd = true
                 m.rowAtStart = m.rowOverflow(target, visible: width - 28) <= 1
             }
@@ -329,7 +332,7 @@ final class NotchController {
         }
         lastWheelEvent = Date()
         var x = wheelX
-        let want = x + step
+        let want = x + max(-160, min(160, step))          // a free spin scrolls fast, but never jumps across the row
         x = min(max(want, 0), overflow)
         // At an end, the wheel builds up pressure instead (kept across notches): the next page peeks in more
         // and more, and flips once the pressure is enough. A pause lets it spring back.
@@ -341,7 +344,9 @@ final class NotchController {
             let mayTurn = wheelPressure != 0 || dwelt || (step > 0 && burstAtEnd) || (step < 0 && burstAtStart)
             if mayTurn {
                 let before = wheelPressure
-                wheelPressure += max(-40, min(40, step))   // a fast spin counts, but no single event decides
+                // Each event counts 20–40 pt whatever the device's step size, so a few notches turn the page
+                // with any wheel, and no single huge free-spin event decides alone.
+                wheelPressure += (step > 0 ? 1 : -1) * min(40, max(20, abs(step)))
                 if before != 0 && (wheelPressure > 0) != (before > 0) { wheelPressure = 0 }   // turned back
             }
         }
