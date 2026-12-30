@@ -170,6 +170,10 @@ final class LumiHost: NSView {
     var squeezeStart: CFTimeInterval = 0
     var builtSize = CGSize.zero              // bounds the buddies were last laid out in
     var builtX: [String: CGFloat] = [:]      // where each buddy was put when built
+    /// Together (see BuddyTogether): when each buddy's current behaviour ends, and until when one is taken
+    /// by another for something they do together.
+    var busyUntil: [String: CFTimeInterval] = [:]
+    var engagedUntil: [String: CFTimeInterval] = [:]
     var generation = 0
     /// Demo (debug command "buddydemo"): every behaviour in turn, each named under the buddy.
     static var demoUntil = Date.distantPast
@@ -253,6 +257,7 @@ final class LumiHost: NSView {
         generation += 1                       // pending behaviours of the old layers stop
         if world != nil, bounds.width < 100 { return }     // not laid out yet: spots would be wrong
         actors = [:]; buddyLayers = [:]; builtSize = bounds.size
+        busyUntil = [:]; engagedUntil = engagedUntil.filter { $0.key.hasPrefix("visit:") }   // old actors' plans are gone
         root.mask = nil
         if world != nil { buildWorld(root) } else if let sn = sneak { root.mask = notchMask(sn.notch, from: -40, to: sn.ear.upperBound + 40) }
         let waiting = current.contains { $0.state == .attention }
@@ -460,6 +465,13 @@ extension LumiHost {
     /// Core Animation animations: nothing runs per frame in the app.
     func live(_ a: Actor, _ gen: Int) {
         guard gen == generation, !closing, a.buddy.superlayer != nil else { return }
+        // Taken by another buddy (they are doing something together): picks up again once it is over.
+        if let e = engagedUntil[a.key], e > CACurrentMediaTime() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + e - CACurrentMediaTime() + .random(in: 0.3...0.8)) { [weak self] in
+                self?.live(a, gen)
+            }
+            return
+        }
         var options: [(Double, (Actor) -> Double)] = [
             (46, walk), (12, lookAround), (9, hop), (8, sit), (6, stretch), (5, yawn), (4, spin), (2, trip),
         ]
@@ -467,13 +479,10 @@ extension LumiHost {
         if world != nil { options += [(26, useProp), (6, tunnel)] }
         options.append((world != nil ? 7 : 10, changeLane))
         if sneak != nil, world == nil, !actors.values.contains(where: { $0.buddy.opacity < 0.6 }) { options.append((4, sneakOut)) }
-        do {
-            if let other = actors.values.first(where: { $0.key != a.key && abs($0.buddy.position.x - a.buddy.position.x) < a.size * 2.4 }),
-               Double.random(in: 0..<1) < 0.5 {
-                let busy = greet(a, other)
-                DispatchQueue.main.asyncAfter(deadline: .now() + busy + .random(in: 0.4...1.2)) { [weak self] in self?.live(a, gen) }
-                return
-            }
+        if Date() >= Self.demoUntil, let busy = together(a, gen) {
+            busyUntil[a.key] = CACurrentMediaTime() + busy
+            DispatchQueue.main.asyncAfter(deadline: .now() + busy + .random(in: 0.4...1.2)) { [weak self] in self?.live(a, gen) }
+            return
         }
         if Date() < Self.demoUntil {
             let compact: [(String, (Actor) -> Double)] = world != nil ? [] : (sneak == nil ? [] : [("Se faufiler", sneakOut)]) + [("Changer de voie", changeLane)]
@@ -498,6 +507,7 @@ extension LumiHost {
         var act = options[0].1
         for o in options { if r < o.0 { act = o.1; break }; r -= o.0 }
         let busy = act(a)
+        busyUntil[a.key] = CACurrentMediaTime() + busy
         DispatchQueue.main.asyncAfter(deadline: .now() + busy + .random(in: 0.25...1.1)) { [weak self] in
             self?.live(a, gen)
         }

@@ -437,6 +437,24 @@ final class NotchController {
         return owning ? nil : e
     }
 
+    /// Debug: for 90 s, demo agents join (two working, one waiting for you) and the buddies play every
+    /// interaction in turn, named under them, open or closed; then the demo agents leave.
+    func togetherDemo() {
+        let now = Date()
+        func demo(_ agent: String, _ st: AgentState) -> AgentSession {
+            AgentSession(id: "demo-" + agent, agent: agent, project: "démo", state: st, message: "", since: now, updated: now)
+        }
+        model.sessions.removeAll { $0.id.hasPrefix("demo-") }
+        model.sessions += [demo("copilot", .working), demo("codex", .working), demo("cursor", .attention)]
+        LumiHost.togetherDemoStep = 0; LumiHost.togetherDemoNext = 0
+        LumiHost.togetherDemoUntil = now.addingTimeInterval(90)
+        // The island is left to the user (open it to see the passes): holding it open would block the hover.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 90) { [weak self] in
+            LumiHost.togetherDemoUntil = .distantPast
+            self?.model.sessions.removeAll { $0.id.hasPrefix("demo-") }
+        }
+    }
+
     /// Debug: open the island, then close it and save frames of the closing animation.
     func debugCloseCapture() {
         debugHold = true

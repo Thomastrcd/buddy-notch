@@ -335,15 +335,21 @@ extension LumiHost {
         var to = from + k * .random(in: 30...70)
         if to > hi || to < lo { to = from - k * .random(in: 20...40) }      // would hit the wall: bounce back the other way
         to = min(max(to, lo), hi)
+        rollBall(to: to)
+    }
+
+    /// The ball rolls from where it is to `to` (it starts a beat later: the kick), spinning as it goes.
+    func rollBall(to: CGFloat, duration: Double = 1.1) {
+        guard let ball = props["ball"]?.parts["ball"], let from = ballX else { return }
         ballX = to
         let roll = CABasicAnimation(keyPath: "position.x")
-        roll.fromValue = from; roll.toValue = to; roll.duration = 1.1
+        roll.fromValue = from; roll.toValue = to; roll.duration = duration
         roll.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.7, 0.3, 1)
         roll.beginTime = CACurrentMediaTime() + 0.12; roll.fillMode = .backwards
         // Rolls (angle = distance / radius) and keeps the angle it ends on.
         let a0 = atan2(ball.transform.m12, ball.transform.m11), a1 = a0 + (to - from) / 3
         let spin = CABasicAnimation(keyPath: "transform.rotation.z")
-        spin.fromValue = a0; spin.toValue = a1; spin.duration = 1.1; spin.timingFunction = roll.timingFunction
+        spin.fromValue = a0; spin.toValue = a1; spin.duration = duration; spin.timingFunction = roll.timingFunction
         spin.beginTime = roll.beginTime; spin.fillMode = .backwards
         set(ball) { ball.position.x = to; ball.transform = CATransform3DMakeRotation(a1, 0, 0, 1) }
         ball.add(roll, forKey: "roll"); ball.add(spin, forKey: "spin")

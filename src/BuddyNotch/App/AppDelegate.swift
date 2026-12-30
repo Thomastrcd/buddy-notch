@@ -67,6 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated { DocShots.render(notchW: m.notchW, notchH: m.notchH) }
         }
         server.onCloseShots = { [weak self] in self?.controller.debugCloseCapture() }
+        server.onTogetherDemo = { [weak self] in self?.controller.togetherDemo() }
         server.onSnapshot = { [weak self] in
             if let m = self?.model { MainActor.assumeIsolated { notchSnapshot(m) } }
             self?.controller.debugCapture()

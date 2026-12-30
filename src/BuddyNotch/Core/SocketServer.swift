@@ -19,6 +19,7 @@ final class SocketServer {
     var onClose: (() -> Void)?
     var onSnapshot: (() -> Void)?
     var onCloseShots: (() -> Void)?
+    var onTogetherDemo: (() -> Void)?
     var onDocShots: (() -> Void)?
     var onStatus: ((_ agent: String, _ state: String, _ session: String, _ cwd: String, _ message: String, _ event: String) -> Void)?
 
@@ -122,6 +123,10 @@ final class SocketServer {
                     }
                 }
             }
+            close(fd)
+
+        case "togetherdemo":   // debug: demo buddies join for a minute and play every interaction in turn
+            DispatchQueue.main.async { [weak self] in self?.onTogetherDemo?() }
             close(fd)
 
         case "buddydemo":  // debug: every buddy plays each behaviour in turn, named under it
