@@ -136,7 +136,9 @@ final class LumiHost: NSView {
     /// Saves where each buddy actually is on screen right now (mid-walk, mid-tunnel…).
     func snapshot() {
         for (key, l) in buddyLayers where l.superlayer != nil {
-            let x = l.presentation()?.position.x ?? l.position.x
+            // Never drawn yet (rebuilt again at once): no presentation, and its model position may already be
+            // where a walk is taking it. It is where it was built.
+            let x = l.presentation()?.position.x ?? builtX[key] ?? l.position.x
             worldX[key] = x
             if let wd = world { Self.closedX[key] = x - wd.entry }
         }
@@ -167,6 +169,7 @@ final class LumiHost: NSView {
     var squeezes: [String: (push: CAKeyframeAnimation?, face: CGFloat)] = [:]
     var squeezeStart: CFTimeInterval = 0
     var builtSize = CGSize.zero              // bounds the buddies were last laid out in
+    var builtX: [String: CGFloat] = [:]      // where each buddy was put when built
     var generation = 0
     /// Demo (debug command "buddydemo"): every behaviour in turn, each named under the buddy.
     static var demoUntil = Date.distantPast
@@ -291,6 +294,7 @@ final class LumiHost: NSView {
                 else { x = min(max(saved, roam.lowerBound), roam.upperBound) }
             } else { x = home - range }
             buddy.position = CGPoint(x: x, y: laneY(lane))
+            builtX[b.agent] = x
             if lane == 0 { buddy.opacity *= 0.85 }
             if frozen, let sq = squeezes[b.agent] {
                 // Rebuilt mid-closing: same way it faced, and the push goes on from where it was (no jump to its end).
