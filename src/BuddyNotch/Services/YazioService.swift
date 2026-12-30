@@ -24,6 +24,8 @@ final class YazioService: NotchService {
     private static var clientSecret: String { Keychain.get("yazio.clientSecret") ?? "" }
     private var access: String?
     private var expires = Date.distantPast
+    /// A refresh in flight: the fetches that wait for it (a refresh token works once, so never two at a time).
+    private var waiting: [(String?) -> Void]?
     private var last = Date.distantPast
     init(model: IslandModel) { self.model = model }
 
@@ -80,7 +82,9 @@ final class YazioService: NotchService {
         model.yazioState = .disconnected; model.yazio = YazioDay()
     }
 
-    private func token(_ body: [String: String], done: @escaping (Bool) -> Void) {
+    private func token(_ body: [String: String], done: @escaping (Bool) -> Void) { token(body) { ok, _ in done(ok) } }
+    /// `done(ok, HTTP status)`; status 0: no answer (offline, timeout).
+    private func token(_ body: [String: String], done: @escaping (Bool, Int) -> Void) {
         var req = URLRequest(url: URL(string: Self.api + "/oauth/token")!)
         req.httpMethod = "POST"
         req.setValue("text/plain;charset=UTF-8", forHTTPHeaderField: "Content-Type")   // as the yazio npm client sends it
@@ -101,7 +105,7 @@ final class YazioService: NotchService {
                     self.expires = Date().addingTimeInterval(((j["expires_in"] as? Double) ?? 3600) - 120)
                     if let r = j["refresh_token"] as? String { Keychain.set("yazio.refresh", r); IslandModel.defaults.set(false, forKey: "yazioLoggedOut") }
                 }
-                done(ok)
+                done(ok, code)
             }
         }.resume()
     }
@@ -109,11 +113,21 @@ final class YazioService: NotchService {
     private func withToken(_ go: @escaping (String) -> Void) {
         if let a = access, expires > Date() { go(a); return }
         guard let r = Keychain.get("yazio.refresh") else { model.yazioState = .disconnected; return }
-        token(["refresh_token": r, "grant_type": "refresh_token"]) { [weak self] ok in
+        if waiting != nil { waiting?.append { if let a = $0 { go(a) } }; return }
+        waiting = [{ if let a = $0 { go(a) } }]
+        token(["refresh_token": r, "grant_type": "refresh_token"]) { [weak self] (ok: Bool, code: Int) in
             guard let self else { return }
-            if ok, let a = self.access { go(a) } else {
+            let waiters = self.waiting ?? []
+            self.waiting = nil
+            if ok, let a = self.access { waiters.forEach { $0(a) }; return }
+            waiters.forEach { $0(nil) }
+            if code == 400 || code == 401 {
+                // YAZIO refused the token (revoked, expired): log in again.
                 Keychain.set("yazio.refresh", nil)
                 self.model.yazioState = .error("Session expirée, reconnecte-toi")
+            } else {
+                // No network, timeout, server error: keep the token, the next refresh tries again.
+                self.model.yazioState = .error("YAZIO injoignable, nouvel essai bientôt")
             }
         }
     }

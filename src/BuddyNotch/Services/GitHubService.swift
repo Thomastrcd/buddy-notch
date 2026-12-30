@@ -30,16 +30,18 @@ final class GitHubService: NotchService {
         Repeating.every(300) { [weak self] in self?.refresh() }
     }
 
-    private func run(_ args: [String]) -> Data? {
+    /// `partial`: keep the output even when gh fails (GraphQL answers the parts it could, plus errors).
+    private func run(_ args: [String], partial: Bool = false) -> Data? {
         guard let gh else { return nil }
         let p = Process()
         p.executableURL = URL(fileURLWithPath: gh)
         p.arguments = args
-        let out = Pipe(); p.standardOutput = out; p.standardError = Pipe()
+        // stderr unread would fill its pipe and block gh: dropped.
+        let out = Pipe(); p.standardOutput = out; p.standardError = FileHandle.nullDevice
         do { try p.run() } catch { return nil }
         let data = out.fileHandleForReading.readDataToEndOfFile()
         p.waitUntilExit()
-        return p.terminationStatus == 0 ? data : nil
+        return p.terminationStatus == 0 || (partial && !data.isEmpty) ? data : nil
     }
 
     private func refresh() {
@@ -56,14 +58,17 @@ final class GitHubService: NotchService {
             ]
             for (i, full) in pinned.enumerated() {
                 let p = full.split(separator: "/").map(String.init)
-                guard p.count == 2 else { continue }
+                // GitHub names only (also keeps a stray quote out of the query).
+                guard p.count == 2, p.allSatisfy({ $0.range(of: #"^[A-Za-z0-9_.-]+$"#, options: .regularExpression) != nil })
+                else { continue }
                 parts.append("""
                 r\(i): repository(owner: "\(p[0])", name: "\(p[1])") { nameWithOwner url stargazerCount pushedAt \
                 pullRequests(states: OPEN) { totalCount } issues(states: OPEN) { totalCount } \
                 defaultBranchRef { target { ... on Commit { messageHeadline statusCheckRollup { state } } } } }
                 """)
             }
-            let data = self.run(["api", "graphql", "-f", "query=query { \(parts.joined(separator: " ")) }"])
+            // A renamed or deleted pinned repo is an error for its part only: the rest still shows.
+            let data = self.run(["api", "graphql", "-f", "query=query { \(parts.joined(separator: " ")) }"], partial: true)
             let recent = self.run(["api", "user/repos?per_page=40&sort=pushed"])
             let j = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["data"] as? [String: Any]
             let iso = ISO8601DateFormatter()

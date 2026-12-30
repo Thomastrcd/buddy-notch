@@ -42,9 +42,13 @@ final class MusicService: NotchService {
 
     @objc private func onPlayerInfo(_ n: Notification) {
         guard let info = n.userInfo else { return }
-        app = n.name.rawValue.contains("spotify") ? "Spotify" : "Music"
-        apply(playing: (info["Player State"] as? String) == "Playing",
-              title: info["Name"] as? String ?? "", artist: info["Artist"] as? String ?? "")
+        let from = n.name.rawValue.contains("spotify") ? "Spotify" : "Music"
+        let playing = (info["Player State"] as? String) == "Playing"
+        // Both apps open: the one that plays is the one shown and controlled; the other one pausing or
+        // stopping doesn't take over.
+        guard playing || from == app || current() != app else { return }
+        app = from
+        apply(playing: playing, title: info["Name"] as? String ?? "", artist: info["Artist"] as? String ?? "")
         queryNow()   // notifications carry no position
     }
 
@@ -68,9 +72,15 @@ final class MusicService: NotchService {
         }
     }
 
+    /// The player shown and controlled: the one that last played (still running), else whichever runs.
+    private func current() -> String? {
+        let bundle = ["Spotify": "com.spotify.client", "Music": "com.apple.Music"]
+        if let b = bundle[app], isRunning(b) { return app }
+        return isRunning("com.spotify.client") ? "Spotify" : isRunning("com.apple.Music") ? "Music" : nil
+    }
+
     private func queryNow() {
-        let app = isRunning("com.spotify.client") ? "Spotify" : isRunning("com.apple.Music") ? "Music" : nil
-        guard let app else { return }
+        guard let app = current() else { return }
         self.app = app
         queue.async { [weak self] in
             let src = """
@@ -115,7 +125,7 @@ final class MusicService: NotchService {
     }
 
     private func seek(_ seconds: Double) {
-        let app = isRunning("com.spotify.client") ? "Spotify" : "Music"
+        let app = current() ?? "Music"
         let t = String(format: "%.2f", seconds).replacingOccurrences(of: ",", with: ".")
         queue.async { [weak self] in
             var err: NSDictionary?
@@ -132,7 +142,7 @@ final class MusicService: NotchService {
     }
 
     private func send(_ cmd: String) {
-        let app = isRunning("com.spotify.client") ? "Spotify" : "Music"
+        let app = current() ?? "Music"
         queue.async {
             var err: NSDictionary?
             NSAppleScript(source: "tell application \"\(app)\" to \(cmd)")?.executeAndReturnError(&err)
