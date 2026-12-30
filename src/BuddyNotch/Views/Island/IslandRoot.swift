@@ -104,17 +104,18 @@ struct IslandRoot: View {
                                 : .opacity.combined(with: .scale(scale: 0.98, anchor: .top))
                                     .animation(.easeOut(duration: 0.3).delay(0.1)),
                             removal: .opacity.animation(.easeIn(duration: 0.08))))
-                        // The buddies are not part of that crossfade (they would blink out and back): the open
-                        // island's walkers appear at once over the closed row's buddies (same spots), and stay a
-                        // moment once it is closed, until the closed row has faded in under them.
-                        .overlay(alignment: .top) {
-                            if shown == .expanded {
-                                TopWalkers(m: m)
-                                    .padding(.horizontal, closingOpen ? m.shoulder(.expanded) : s)
-                                    .transition(.asymmetric(insertion: .identity,
-                                                            removal: .opacity.animation(.linear(duration: 0).delay(0.2))))
-                            }
-                        }
+                    // The buddies are not part of that crossfade (they would blink out and back), nor of the
+                    // content's identity (one world, not one per crossfading copy): the open island's walkers
+                    // appear at once over the closed row's buddies (same spots), and stay a moment once it is
+                    // closed, until the closed row has faded in under them. Always the open island's geometry,
+                    // centred on the notch like the island: resized, the world would be rebuilt.
+                    if shown == .expanded {
+                        TopWalkers(m: m)
+                            .padding(.horizontal, m.shoulder(.expanded))
+                            .frame(width: m.size(.expanded).width + 2 * m.shoulder(.expanded))
+                            .transition(.asymmetric(insertion: .identity,
+                                                    removal: .opacity.animation(.linear(duration: 0).delay(0.2))))
+                    }
                 }
                 .frame(width: w, height: size.height, alignment: .top)
                 .clipShape(shape)

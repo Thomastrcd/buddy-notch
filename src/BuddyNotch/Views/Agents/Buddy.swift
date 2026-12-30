@@ -166,6 +166,7 @@ final class LumiHost: NSView {
     /// The closing's pushes (and which way each buddy faces), so a rebuild while closing carries them on.
     var squeezes: [String: (push: CAKeyframeAnimation?, face: CGFloat)] = [:]
     var squeezeStart: CFTimeInterval = 0
+    var builtSize = CGSize.zero              // bounds the buddies were last laid out in
     var generation = 0
     /// Demo (debug command "buddydemo"): every behaviour in turn, each named under the buddy.
     static var demoUntil = Date.distantPast
@@ -195,6 +196,9 @@ final class LumiHost: NSView {
         super.layout()
         guard world != nil else { rebuild(); return }
         guard !closing else { return }        // closing: the squeeze has set where each buddy ends up, keep it
+        // Just opened, nothing drawn yet: draw now (the closed row's buddies are already fading out).
+        if buddyLayers.isEmpty, !current.isEmpty { pendingLayout?.cancel(); rebuild(); return }
+        guard bounds.size != builtSize else { return }   // same world: a rebuild would only cut what they are doing
         // The open island is still resizing: rebuild the world once it settles, not on every frame.
         pendingLayout?.cancel()
         let w = DispatchWorkItem { [weak self] in self?.rebuild() }
@@ -245,7 +249,7 @@ final class LumiHost: NSView {
         root.sublayers?.forEach { $0.removeFromSuperlayer() }
         generation += 1                       // pending behaviours of the old layers stop
         if world != nil, bounds.width < 100 { return }     // not laid out yet: spots would be wrong
-        actors = [:]; buddyLayers = [:]
+        actors = [:]; buddyLayers = [:]; builtSize = bounds.size
         root.mask = nil
         if world != nil { buildWorld(root) } else if let sn = sneak { root.mask = notchMask(sn.notch, from: -40, to: sn.ear.upperBound + 40) }
         let waiting = current.contains { $0.state == .attention }
