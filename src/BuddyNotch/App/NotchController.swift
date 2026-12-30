@@ -549,7 +549,10 @@ final class NotchController {
             if !cord.ignoresMouseEvents { cord.ignoresMouseEvents = true }
             return
         }
-        let mouse = NSEvent.mouseLocation
+        var mouse = NSEvent.mouseLocation
+        // A cursor pushed to the top of the screen sits on y == frame.maxY, which NSRect.contains
+        // excludes (top edge is open): pull it just inside so the notch and island still hit.
+        if mouse.y == screen.frame.maxY, NSMouseInRect(mouse, screen.frame, false) { mouse.y -= 0.5 }
         let notch = notchRect(screen)
         // Hover target: the notch, or the whole visible pill when something runs (compact, echo, level…).
         let pill: Set<IslandMode> = [.compact, .echo, .level, .recap, .arrival, .notice, .noticeFull]
