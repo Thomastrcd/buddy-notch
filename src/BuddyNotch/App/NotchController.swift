@@ -291,7 +291,9 @@ final class NotchController {
         let m = model
         switch e.type {
         case .leftMouseDown:
+            // Arranging the scenery: a drag moves a prop, not the pages.
             let ok = m.mode == .expanded && m.tab == .home && !m.editingHome && !m.jiggle && m.detail == nil && !m.showSetup
+                && !m.arrangingScenery
             dragFrom = ok ? NSEvent.mouseLocation : nil
             dragRowX = m.rowX; dragging = false
             return e
