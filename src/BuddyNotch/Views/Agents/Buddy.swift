@@ -128,6 +128,10 @@ final class LumiHost: NSView {
     var buddyLayers: [String: CALayer] = [:]
     /// The closed island's row, read when the open island appears (one world: same spots).
     static weak var closedHost: LumiHost?
+    /// The open island's world. While it is open (not closing) it owns the shared spots: the closed row,
+    /// hidden but still alive, must not move them.
+    static weak var openHost: LumiHost?
+    static var openShown: Bool { openHost.map { $0.window != nil && !$0.closing } ?? false }
 
     /// Saves where each buddy actually is on screen right now (mid-walk, mid-tunnel…).
     func snapshot() {
@@ -146,12 +150,12 @@ final class LumiHost: NSView {
     private var ownLane: [String: Int] = [:]
     var worldX: [String: CGFloat] {
         get { sneak != nil ? Self.closedX : ownX }
-        set { if sneak != nil { Self.closedX = newValue } else { ownX = newValue } }
+        set { if sneak != nil { if !Self.openShown { Self.closedX = newValue } } else { ownX = newValue } }
     }
     var worldLane: [String: Int] {
         get { sneak != nil ? Self.closedLane : ownLane }
         set {
-            if sneak != nil { Self.closedLane = newValue } else { ownLane = newValue }
+            if sneak != nil { if !Self.openShown { Self.closedLane = newValue } } else { ownLane = newValue }
             if world != nil { Self.closedLane = Self.closedLane.merging(newValue) { $1 } }
         }
     }
@@ -160,7 +164,7 @@ final class LumiHost: NSView {
     var ballX: CGFloat?
     var pendingLayout: DispatchWorkItem?
     /// The closing's pushes (and which way each buddy faces), so a rebuild while closing carries them on.
-    var squeezes: [String: (CAKeyframeAnimation, CGFloat)] = [:]
+    var squeezes: [String: (push: CAKeyframeAnimation?, face: CGFloat)] = [:]
     var squeezeStart: CFTimeInterval = 0
     var generation = 0
     /// Demo (debug command "buddydemo"): every behaviour in turn, each named under the buddy.
@@ -208,6 +212,7 @@ final class LumiHost: NSView {
             return
         }
         if world != nil, window != nil, ownX.isEmpty { Self.closedHost?.snapshot() }   // just opened
+        if world != nil { Self.openHost = self }
         rebuild()
         NotificationCenter.default.removeObserver(self)
         if let w = window {
@@ -281,12 +286,13 @@ final class LumiHost: NSView {
             } else { x = home - range }
             buddy.position = CGPoint(x: x, y: laneY(lane))
             if lane == 0 { buddy.opacity *= 0.85 }
-            if frozen, let (push, face) = squeezes[b.agent] {
-                // Rebuilt mid-closing: the push goes on from where it was, it does not jump to its end.
-                buddy.transform = CATransform3DMakeScale(face * ls, ls, 1)
-                let p = push.copy() as! CAKeyframeAnimation
-                p.beginTime = squeezeStart; p.fillMode = .backwards
-                buddy.add(p, forKey: "squeeze")
+            if frozen, let sq = squeezes[b.agent] {
+                // Rebuilt mid-closing: same way it faced, and the push goes on from where it was (no jump to its end).
+                buddy.transform = CATransform3DMakeScale(sq.face * ls, ls, 1)
+                if let p = sq.push?.copy() as? CAKeyframeAnimation {
+                    p.beginTime = squeezeStart; p.fillMode = .backwards
+                    buddy.add(p, forKey: "squeeze")
+                }
             }
 
             func legLayer(_ x: CGFloat) -> CALayer {

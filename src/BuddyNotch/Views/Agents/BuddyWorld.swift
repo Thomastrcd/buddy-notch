@@ -532,6 +532,7 @@ extension LumiHost {
             // Stops whatever it was doing (a walk too: its model position is the walk's target, not where it is).
             layer.removeAllAnimations()
             set(layer) { layer.position.x = from }
+            squeezes[key] = (nil, layer.transform.m11 < 0 ? -1 : 1)
             guard abs(to - from) > 0.5 else { continue }
             let k = abs(layer.transform.m22)
             set(layer) {
