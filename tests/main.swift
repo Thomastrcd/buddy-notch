@@ -48,5 +48,40 @@ for cmd in ["ls -la", "swift build", "npm test", "git status", "python3 script.p
     check(!isRisky(cmd), "not risky: \(cmd)")
 }
 
+// MARK: Hook updates reach users already connected
+let oldClaude: [String: Any] = ["hooks": ["PreToolUse": [["matcher": "*", "hooks": [["type": "command",
+    "command": "\"$HOME/.buddy-notch/hook.sh\" status claude working"]]]], "Stop": [["hooks": [["type": "command", "command": "say done"]]]]]]
+let upd = HookInstaller.merge(oldClaude, template("claude-settings.json"))
+check(json(upd).contains("say done"), "update keeps the user's hooks")
+check(hookCount(upd) == hookCount(template("claude-settings.json")) + 1, "update: every template entry, our old one replaced")
+let oldAg: [String: Any] = ["buddy-notch": ["enabled": true, "PreToolUse": [["matcher": "*", "hooks": [["type": "command",
+    "command": "\"$HOME/.buddy-notch/hook.sh\" status antigravity working; echo '{\"decision\":\"allow\"}'"]]]]]]
+check(!json(HookInstaller.merge(oldAg, template("antigravity.json"))).contains("allow"), "antigravity: old auto-allow hook replaced")
+check(!json(template("antigravity.json")).contains("allow"), "antigravity: hooks never decide for the user")
+
+// MARK: Codex config.toml
+func toml(_ t: String) -> String? { HookInstaller.codexHooksEnabled(t) }
+check(toml("")?.contains("[features]\nhooks = true") == true, "codex: empty config gets the table")
+check(toml("[features] # mine\nweb = true\n")?.components(separatedBy: "[features]").count == 2, "codex: header with a comment is found, not duplicated")
+check(toml("[features] # mine\nweb = true\n")?.contains("hooks = true") == true, "codex: hooks added to the commented table")
+check(toml("model = \"o3\"\nfeatures.web = true\n[profiles.x]\n").map { !$0.contains("[features]") && $0.contains("features.hooks = true") } == true,
+      "codex: dotted keys get a dotted key, no table")
+check(toml("[features]\nhooks = false\n") == nil, "codex: the user's choice stays")
+check(toml("features = { web = true }\n") == nil, "codex: inline table left alone")
+
+// MARK: What a trusted session may do alone
+let proj = NSHomeDirectory() + "/dev/app"
+check(autoApprovable(title: "Claude veut lancer une commande", what: "ls", cwd: proj, question: false), "trusted: plain command")
+check(!autoApprovable(title: "Claude veut ouvrir une page web", what: "https://x", cwd: proj, question: false), "trusted: never the web")
+check(!autoApprovable(title: "Claude veut faire une recherche web", what: "q", cwd: proj, question: false), "trusted: never web search")
+check(!autoApprovable(title: "Claude veut utiliser gmail · send", what: "{}", cwd: proj, question: false), "trusted: never MCP")
+check(autoApprovable(title: "Claude veut modifier un fichier", what: proj + "/src/a.swift", cwd: proj, question: false), "trusted: edit in the project")
+for bad in [NSHomeDirectory() + "/.zshrc", NSHomeDirectory() + "/Library/LaunchAgents/x.plist", NSHomeDirectory() + "/.claude/settings.json",
+            proj + "/.git/hooks/pre-commit", proj + "/.env", proj + "/../other/a.swift", "src/a.swift"] {
+    check(!autoApprovable(title: "Claude veut modifier un fichier", what: bad, cwd: proj, question: false), "trusted: not \(bad)")
+}
+check(!autoApprovable(title: "Claude veut modifier un fichier", what: NSHomeDirectory() + "/notes.txt", cwd: NSHomeDirectory(), question: false),
+      "trusted: home folder is not a project")
+
 print("\(passes) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

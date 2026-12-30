@@ -111,8 +111,8 @@ struct AgentsDetail: View {
                     }
                     Spacer(minLength: 0)
                     if m.on(.autoApprove) {
-                        let on = m.trusted.contains(s.id)
-                        Button { if on { m.trusted.remove(s.id) } else { m.trusted.insert(s.id) } } label: {
+                        let key = m.trustKey(s), on = m.trusted.contains(key)
+                        Button { if on { m.trusted.remove(key) } else { m.trusted.insert(key) } } label: {
                             Label(on ? "Auto-approve actif" : "Auto-approve", systemImage: on ? "bolt.shield.fill" : "bolt.shield")
                                 .foregroundColor(on ? .green : secondary)
                         }
@@ -157,9 +157,9 @@ struct AgentsCard: View {
                                     .font(.system(size: 11, weight: .semibold)).foregroundColor(.white).lineLimit(1)
                                 Text(s.stateText).font(.system(size: 10)).foregroundColor(s.state == .working ? secondary : s.color)
                             }
-                            if m.trusted.contains(s.id) {
+                            if m.trusted.contains(m.trustKey(s)) {
                                 Spacer(minLength: 0)
-                                Button { m.trusted.remove(s.id) } label: {
+                                Button { m.trusted.remove(m.trustKey(s)) } label: {
                                     Image(systemName: "bolt.shield.fill").font(.system(size: 11)).foregroundColor(.green)
                                 }
                                 .buttonStyle(.plain)

@@ -47,6 +47,8 @@ final class SocketServer {
         source?.setEventHandler { [weak self] in
             let fd = accept(self?.serverFD ?? -1, nil, nil)
             guard fd >= 0 else { return }
+            var on: Int32 = 1                       // a reply to a hook that has gone: EPIPE, no signal
+            setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
             // Only processes of this user may talk to the notch (answers permissions!).
             var uid: uid_t = 0, gid: gid_t = 0
             guard getpeereid(fd, &uid, &gid) == 0, uid == getuid() else { close(fd); return }
@@ -87,7 +89,8 @@ final class SocketServer {
                       cmd.range(of: simpleReadPattern, options: .regularExpression) == nil
                 else { close(fd); return }
                 req = PermissionRequest(cmd: revealHidden(cmd), cwd: cwd, agent: "copilot",
-                                        title: "Copilot veut lancer une commande", session: "copilot")
+                                        title: "Copilot veut lancer une commande",
+                                        session: IslandModel.copilotTrustKey(cwd))   // no session id: trust is per folder
             }
 
             DispatchQueue.main.async { [weak self] in

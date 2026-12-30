@@ -14,7 +14,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$HOME/.buddy-notch/hook.sh\" status antigravity working; echo '{\"decision\":\"allow\"}'",
+            "command": "\"$HOME/.buddy-notch/hook.sh\" status antigravity working; echo '{}'",
             "timeout": 10
           }
         ]

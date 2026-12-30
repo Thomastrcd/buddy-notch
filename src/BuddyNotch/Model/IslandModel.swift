@@ -60,6 +60,9 @@ final class IslandModel: ObservableObject {
 
     // Auto-approve: sessions the user trusted ("Toujours"); cleared when the session ends.
     @Published var trusted: Set<String> = []
+    /// Copilot sends no session id: its trust is per project folder, and lasts until it stops (see onStatus).
+    static func copilotTrustKey(_ cwd: String) -> String { "copilot:" + cwd }
+    func trustKey(_ s: AgentSession) -> String { s.agent == "copilot" ? Self.copilotTrustKey(s.cwd) : s.id }
     // Meeting mode: camera or microphone in use → quiet island.
     @Published var meetingAuto: Bool = defaults.object(forKey: "meetingAuto") as? Bool ?? true {
         didSet { Self.defaults.set(meetingAuto, forKey: "meetingAuto") }

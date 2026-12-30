@@ -72,3 +72,27 @@ func revealHidden(_ text: String) -> String {
 
 
 typealias RespondFn = ([String: Any]) -> Void
+
+/// What a trusted session ("Toujours") may do without asking. Non-risky shell commands, yes. Never the web
+/// (a fetch can carry secrets out) nor MCP / other tools (they act outside the machine). A file edit only
+/// inside the session's project folder, and never in a hidden file or folder (.git/hooks, .env, .claude…),
+/// so an agent can't quietly rewrite the shell profile, a LaunchAgent or its own settings.
+/// `title` / `what` / `cwd`: the request's (what = the command, or the file edited).
+func autoApprovable(title: String, what: String, cwd: String, question: Bool) -> Bool {
+    if question || title.hasPrefix("Claude veut utiliser") { return false }
+    if title.hasPrefix("Claude veut ouvrir une page web") || title.hasPrefix("Claude veut faire une recherche web") { return false }
+    guard title.hasPrefix("Claude veut modifier un fichier") else { return true }
+    return insideProject(what, cwd)
+}
+
+/// `path` is in the project folder `cwd` (not the home folder or the disk itself), with no hidden part.
+func insideProject(_ path: String, _ cwd: String) -> Bool {
+    func clean(_ p: String) -> String { ((p as NSString).expandingTildeInPath as NSString).standardizingPath }
+    let home = clean(NSHomeDirectory()), root = clean(cwd)
+    guard path.hasPrefix("/") || path.hasPrefix("~"), !cwd.isEmpty, root != "/", root != home,
+          root.hasPrefix(home + "/") || !root.hasPrefix("/Users") else { return false }
+    let full = URL(fileURLWithPath: clean(path)).resolvingSymlinksInPath().path
+    let base = URL(fileURLWithPath: root).resolvingSymlinksInPath().path
+    guard full.hasPrefix(base + "/") else { return false }
+    return !full.dropFirst(base.count + 1).split(separator: "/").contains { $0.hasPrefix(".") }
+}

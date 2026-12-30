@@ -24,8 +24,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Single-instance lock
         let lk = open(kRunDir + "/buddy-notch.lock", O_CREAT | O_RDWR | O_NOFOLLOW, mode_t(0o600))
         guard lk >= 0, flock(lk, LOCK_EX | LOCK_NB) == 0 else { exit(0) }
+        // Writing to an agent's hook that has already gone (it gave up, the user answered in the terminal) must
+        // fail with EPIPE, not kill the app.
+        signal(SIGPIPE, SIG_IGN)
         AppInstall.syncScripts()
         AppInstall.firstLaunch()
+        // Agents connected earlier get the current hooks (security fixes, new events).
+        let updated = HookInstaller.updateConnected()
+        if !updated.isEmpty { notchLog("hooks: updated \(updated.joined(separator: ", "))") }
 
         let mt = NotchController.metrics(notchedScreen())
         model = IslandModel(notchW: mt.w, notchH: mt.h)
@@ -45,9 +51,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             // Turned off in settings: the agent asks in its own UI.
             if !self.model.on(req.questions == nil ? .permissions : .questions) { respond([:]); return }
-            // MCP / other tools act outside the machine (mail, payments…): always asked, even when trusted.
-            let external = req.title.hasPrefix("Claude veut utiliser")
-            if self.model.on(.autoApprove) && self.model.trusted.contains(req.session) && req.questions == nil && !external {
+            // Trusted: only what autoApprovable allows (no web, no MCP, file edits inside the project only).
+            if self.model.on(.autoApprove) && self.model.trusted.contains(req.session)
+                && autoApprovable(title: req.title, what: req.cmd, cwd: req.cwd, question: req.questions != nil) {
                 // Trusted session: risky commands never get here (filtered before), so allow now.
                 notchLog("auto-approve \(req.agent) session=\(req.session) \(req.cmd.prefix(80))")
                 respond(["behavior": "allow"])
@@ -83,6 +89,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // Claude stopped / was interrupted: its pending question is gone.
             if agent == "claude" && (state == "done" || state == "end") && m.request?.session == session { m.cancelPending() }
             if state == "end" { m.trusted.remove(session) }
+            // Copilot has no session ids: its trust ends with its task, so it never carries over to another one.
+            if agent == "copilot" && (state == "done" || state == "end") { m.trusted = m.trusted.filter { !$0.hasPrefix("copilot:") } }
             // One Copilot line: `show` (notification) carries no session id.
             m.agentEvent(agent: agent, state: state, session: agent == "copilot" ? "copilot" : session,
                          cwd: cwd, message: message, event: event)
