@@ -104,6 +104,17 @@ struct IslandRoot: View {
                                 : .opacity.combined(with: .scale(scale: 0.98, anchor: .top))
                                     .animation(.easeOut(duration: 0.3).delay(0.1)),
                             removal: .opacity.animation(.easeIn(duration: 0.08))))
+                        // The buddies are not part of that crossfade (they would blink out and back): the open
+                        // island's walkers appear at once over the closed row's buddies (same spots), and stay a
+                        // moment once it is closed, until the closed row has faded in under them.
+                        .overlay(alignment: .top) {
+                            if shown == .expanded {
+                                TopWalkers(m: m)
+                                    .padding(.horizontal, closingOpen ? m.shoulder(.expanded) : s)
+                                    .transition(.asymmetric(insertion: .identity,
+                                                            removal: .opacity.animation(.linear(duration: 0).delay(0.2))))
+                            }
+                        }
                 }
                 .frame(width: w, height: size.height, alignment: .top)
                 .clipShape(shape)
@@ -165,8 +176,7 @@ struct IslandRoot: View {
         case .dictation:  DictationView(m: m)
         case .prompter:   PrompterView(m: m).padding(.top, m.notchH + 6)
         case .drop:       DropZoneView(m: m).padding(.top, m.notchH + 8)
-        case .expanded:   ExpandedView(m: m).padding(.top, m.notchH + 8)
-                              .overlay(alignment: .top) { TopWalkers(m: m) }
+        case .expanded:   ExpandedView(m: m).padding(.top, m.notchH + 8)   // its buddies: TopWalkers, above
         case .permission: PermissionView(m: m).padding(.top, m.notchH + 8)
         }
     }
