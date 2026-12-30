@@ -112,7 +112,19 @@ final class LumiHost: NSView {
     var music = false { didSet { if music != oldValue { rebuild() } } }
     var world: BuddyWorld? { didSet { if world != oldValue { rebuild() } } }
     var sneak: BuddySneak? { didSet { if sneak != oldValue { rebuild() } } }
-    var closing = false { didSet { if closing && !oldValue { pendingLayout?.cancel(); squeeze() } } }
+    var closing = false {
+        didSet {
+            if closing && !oldValue { pendingLayout?.cancel(); squeeze() }
+            // Reopened before the closing was over: the island is still here, its buddies walk again.
+            // (Closed for good, it has left the window by then and stays put.)
+            if !closing && oldValue {
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.world != nil, self.window != nil, !self.closing else { return }
+                    self.rebuild()
+                }
+            }
+        }
+    }
     var buddyLayers: [String: CALayer] = [:]
     /// The closed island's row, read when the open island appears (one world: same spots).
     static weak var closedHost: LumiHost?
