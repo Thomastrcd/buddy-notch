@@ -533,6 +533,7 @@ extension LumiHost {
             worldX[key] = to
             // Stops whatever it was doing (a walk too: its model position is the walk's target, not where it is).
             layer.removeAllAnimations()
+            layer.sublayers?.forEach { $0.removeAnimation(forKey: "step") }     // a walk's legs stop with it
             set(layer) { layer.position.x = from }
             squeezes[key] = (nil, layer.transform.m11 < 0 ? -1 : 1)
             guard abs(to - from) > 0.5 else { continue }
@@ -549,16 +550,49 @@ extension LumiHost {
             func progress(_ t: Double) -> Double { 1 - exp(-z * w0 * t) * (cos(wd0 * t) + z * w0 / wd0 * sin(wd0 * t)) }
             let d = 0.9, steps = 45
             var xs: [NSNumber] = []
+            var contact: Double?, settled = d
             for i in 0...steps {
                 let t = d * Double(i) / Double(steps)
                 let wall = open + (to - open) * CGFloat(progress(t))
                 xs.append(NSNumber(value: Double(leftSide ? max(from, wall) : min(from, wall))))
+                if contact == nil, leftSide ? wall >= from : wall <= from { contact = t }
+                if contact != nil, settled == d, abs(wall - to) < 0.8 { settled = t }
             }
+            if let c = contact { pushedPose(layer, at: c, for: max(0.1, settled - c)) }
             xs[xs.count - 1] = NSNumber(value: Double(to))
             let g = CAKeyframeAnimation(keyPath: "position.x")
             g.values = xs; g.duration = d; g.calculationMode = .linear
             layer.add(g, forKey: "squeeze")
             squeezes[key] = (g, to > from ? 1 : -1)
         }
+    }
+
+    /// Pushed by the closing edge (it faces the way it is pushed, the wall at its back): it leans back against
+    /// the wall, legs braced forward, eyes squeezed with the effort, feet skidding; when the wall stops, it
+    /// springs upright with a little hop and blinks.
+    func pushedPose(_ buddy: CALayer, at contact: Double, for push: Double) {
+        guard let parts = buddy.sublayers, parts.count >= 3 else { return }
+        let legs = [parts[0], parts[1]], body = parts[2]
+        let ink = NSColor.black.withAlphaComponent(0.85).cgColor
+        let eyes = body.sublayers?.filter { $0.backgroundColor == ink } ?? []
+        let rest = 0.45, total = push + rest
+        // Contact, leaning in, held while skidding, released (overshoot), settled.
+        let ts = [0, min(0.08, push * 0.5), push * 0.6, push, push + 0.15, push + 0.3, total].map { NSNumber(value: $0 / total) }
+        let begin = CACurrentMediaTime() + contact
+        func pose(_ l: CALayer, _ path: String, _ values: [Double], additive: Bool = true, key: String) {
+            let k = keys(path, values, ts, total, additive: additive)
+            k.beginTime = begin
+            l.add(k, forKey: key)
+        }
+        // Rotations: positive tips the top forward (the way it faces), so back is negative; a leg's foot goes
+        // forward with a negative turn.
+        body.removeAllAnimations()
+        pose(body, "transform.rotation.z", [0, -0.34, -0.27, -0.31, 0.1, -0.04, 0], key: "pushedLean")
+        pose(legs[0], "transform.rotation.z", [0, -0.5, -0.42, -0.48, 0.12, 0, 0], key: "pushedBrace")
+        pose(legs[1], "transform.rotation.z", [0, -0.32, -0.38, -0.3, 0.06, 0, 0], key: "pushedBrace")
+        eyes.forEach { pose($0, "transform.scale.y", [1, 0.3, 0.35, 0.3, 1.2, 1, 1], additive: false, key: "pushedEffort") }
+        // Skidding feet shake the whole buddy a little; then the hop when the wall lets go.
+        let h = Double(size)
+        pose(buddy, "position.y", [0, h * 0.03, -h * 0.02, h * 0.03, -h * 0.16, 0, 0], key: "pushedHop")
     }
 }
