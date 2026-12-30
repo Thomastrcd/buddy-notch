@@ -41,6 +41,8 @@ final class IslandModel: ObservableObject {
     @Published var closing = false
     /// Just closed: the open island's buddies stay drawn a moment, over the closed row fading in under them.
     @Published var walkersTail = false
+    /// "Arranger le décor": the open island's props can be dragged (ends when the island closes).
+    @Published var arrangingScenery = false
     /// The launch animation just ended: the island closes with a softer, slower handover.
     @Published var afterArrival = false
     private var arrivalTimer: Timer?
@@ -391,6 +393,7 @@ final class IslandModel: ObservableObject {
             if !hovering && oldValue {
                 // Stop what must stop now; reset what is on screen only once the closing animation is over,
                 // so the content doesn't change while it fades out.
+                arrangingScenery = false
                 mirrorOn = false; mirrorRing = false; scrub = nil; dragCard = nil; editHover = nil; pageDrag = 0
                 closing = true
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { [weak self] in

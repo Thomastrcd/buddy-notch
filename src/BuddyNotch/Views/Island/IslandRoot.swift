@@ -135,6 +135,13 @@ struct IslandRoot: View {
                     Button((m.meetingAuto ? "✓ " : "    ") + "Mode réunion automatique (caméra / micro)") {
                         m.meetingAuto.toggle()
                     }
+                    if m.hovering && !m.sessions.isEmpty {
+                        Divider()
+                        Button(m.arrangingScenery ? "✓ Arranger le décor (glisse les éléments, re-clic pour finir)" : "    Arranger le décor") {
+                            m.arrangingScenery.toggle()
+                        }
+                        Button("    Remettre le décor d'origine") { LumiHost.resetScenery() }
+                    }
                     Divider()
                     Button("Réglages…") { m.openSettings?() }
                 }

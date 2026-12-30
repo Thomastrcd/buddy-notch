@@ -102,8 +102,11 @@ struct LumiLayers: NSViewRepresentable {
     var world: BuddyWorld? = nil          // open island: a shared little world with props
     var sneak: BuddySneak? = nil          // closed island: where the notch and the right ear are
     var closing = false                   // open island closing: the buddies are squeezed in with it
+    var arranging = false                 // open island: the user is moving the scenery around
     func makeNSView(context: Context) -> LumiHost { LumiHost() }
-    func updateNSView(_ v: LumiHost, context: Context) { v.music = music; v.world = world; v.sneak = sneak; v.closing = closing; v.set(buddies, size) }
+    func updateNSView(_ v: LumiHost, context: Context) {
+        v.music = music; v.world = world; v.sneak = sneak; v.closing = closing; v.arranging = arranging; v.set(buddies, size)
+    }
 }
 
 final class LumiHost: NSView {
@@ -170,6 +173,12 @@ final class LumiHost: NSView {
     var squeezeStart: CFTimeInterval = 0
     var builtSize = CGSize.zero              // bounds the buddies were last laid out in
     var builtX: [String: CGFloat] = [:]      // where each buddy was put when built
+    /// Arranging the scenery (see BuddyScenery): props can be dragged; their outlines show.
+    var arranging = false { didSet { if arranging != oldValue { showOutlines(); window?.invalidateCursorRects(for: self) } } }
+    var outlines: [CALayer] = []
+    var dragging: (name: String, grab: CGFloat)?
+    var sceneryZones: [ClosedRange<CGFloat>] = []
+    private var sceneryObserver: Any?
     /// Together (see BuddyTogether): when each buddy's current behaviour ends, and until when one is taken
     /// by another for something they do together.
     var busyUntil: [String: CFTimeInterval] = [:]
@@ -188,11 +197,19 @@ final class LumiHost: NSView {
         demoObserver = NotificationCenter.default.addObserver(forName: Self.demoNote, object: nil, queue: .main) { [weak self] _ in
             self?.demoSteps = [:]
         }
+        sceneryObserver = NotificationCenter.default.addObserver(forName: Self.sceneryReset, object: nil, queue: .main) { [weak self] _ in
+            guard let self, self.world != nil else { return }
+            self.ballX = nil; self.rebuild()
+        }
     }
     required init?(coder: NSCoder) { nil }
     override var isFlipped: Bool { true }
-    // The open island's world spans its whole top band: let clicks through.
-    override func hitTest(_ point: NSPoint) -> NSView? { world != nil ? nil : super.hitTest(point) }
+    // The open island's world spans its whole top band: let clicks through (but the props, while arranging).
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard world != nil else { return super.hitTest(point) }
+        guard arranging else { return nil }
+        return propAt(convert(point, from: superview)) != nil ? self : nil
+    }
 
     func set(_ buddies: [Buddy], _ size: CGFloat) {
         guard buddies != current || size != self.size else { return }
@@ -259,7 +276,8 @@ final class LumiHost: NSView {
         actors = [:]; buddyLayers = [:]; builtSize = bounds.size
         busyUntil = [:]; engagedUntil = engagedUntil.filter { $0.key.hasPrefix("visit:") }   // old actors' plans are gone
         root.mask = nil
-        if world != nil { buildWorld(root) } else if let sn = sneak { root.mask = notchMask(sn.notch, from: -40, to: sn.ear.upperBound + 40) }
+        outlines = []
+        if world != nil { buildWorld(root); if arranging { showOutlines() } } else if let sn = sneak { root.mask = notchMask(sn.notch, from: -40, to: sn.ear.upperBound + 40) }
         let waiting = current.contains { $0.state == .attention }
         let slot = bounds.width / CGFloat(max(1, current.count))
         let now = CACurrentMediaTime()
@@ -706,7 +724,8 @@ struct TopWalkers: View {
                 let closedX = mid - m.notchW / 2 - IslandModel.ear / 2 - rowW / 2
                 LumiLayers(buddies: buddies, size: size, music: m.music.playing,
                            world: BuddyWorld(notch: (mid - m.notchW / 2)...(mid + m.notchW / 2), entry: closedX),
-                           closing: m.mode != .expanded)   // from the end of the hover until it is gone (or reopened)
+                           closing: m.mode != .expanded,   // from the end of the hover until it is gone (or reopened)
+                           arranging: m.arrangingScenery)
                     .frame(width: g.size.width, height: m.notchH)
             }
             .frame(height: m.notchH)

@@ -16,8 +16,9 @@ struct BuddySneak: Equatable {
 
 /// A piece of scenery, and the layers its interactions animate.
 struct Prop {
-    let x: CGFloat
+    var x: CGFloat
     var parts: [String: CALayer] = [:]
+    var root: CALayer?                    // holds all its layers: moved as one when the user arranges the scenery
 }
 
 extension LumiHost {
@@ -64,6 +65,9 @@ extension LumiHost {
         guard l1 - l0 > 60, r1 - r0 > 60 else { return }
         func at(_ a: CGFloat, _ b: CGFloat, _ f: CGFloat) -> CGFloat { a + (b - a) * f }
         props = [:]
+        // Where the user put it (Arranger le décor), else its usual spot.
+        sceneryZones = [(l0 + 12)...(l1 - 12), (r0 + 12)...(r1 - 12)]
+        func spot(_ name: String, _ usual: CGFloat) -> CGFloat { Self.savedScenery[name].map { fit(sceneryMid + $0) } ?? usual }
 
         // The notch is a tunnel: buddies fade into it and come out the other side.
         root.mask = notchMask(wd.notch, from: 0, to: w)
@@ -79,6 +83,7 @@ extension LumiHost {
             let c = CALayer(); c.frame = bounds; c.zPosition = 1
             var p = Prop(x: x)
             build(c, &p)
+            p.root = c
             root.addSublayer(c)
             props[name] = p
         }
@@ -86,7 +91,7 @@ extension LumiHost {
         let warm = NSColor(red: 1, green: 0.82, blue: 0.45, alpha: 1)
 
         // Street lamp, with a soft warm glow (stronger at night).
-        prop("lamp", at(l0, l1, 0.06)) { c, p in
+        prop("lamp", spot("lamp", at(l0, l1, 0.06))) { c, p in
             let x = p.x
             let glow = CAGradientLayer()
             glow.type = .radial
@@ -104,7 +109,7 @@ extension LumiHost {
             p.parts["glow"] = glow
         }
         // Desk with a laptop: they come and type.
-        prop("desk", at(l0, l1, 0.5)) { c, p in
+        prop("desk", spot("desk", at(l0, l1, 0.5))) { c, p in
             let x = p.x
             c.addSublayer(rect(x - 10, g - 8, 20, 1.6, wood))
             c.addSublayer(rect(x - 9, g - 8, 1.3, 8, wood))
@@ -119,7 +124,7 @@ extension LumiHost {
             p.parts["screen"] = screen
         }
         // Potted plant, gently swaying.
-        prop("plant", at(l0, l1, 0.93)) { c, p in
+        prop("plant", spot("plant", at(l0, l1, 0.93))) { c, p in
             let x = p.x
             let leaves = CALayer()
             leaves.bounds = .zero; leaves.position = CGPoint(x: x, y: g - 5)
@@ -139,7 +144,8 @@ extension LumiHost {
             p.parts["leaves"] = leaves
         }
         // Bench, with a steaming mug on it.
-        prop("bench", at(r0, r1, 0.28)) { c, p in
+        let benchX = spot("bench", at(r0, r1, 0.28))
+        prop("bench", benchX) { c, p in
             let x = p.x
             c.addSublayer(rect(x - 11, g - 11, 22, 1.5, wood, 0.6))
             for px in [x - 9.5, x + 8.3] {
@@ -147,7 +153,7 @@ extension LumiHost {
             }
             c.addSublayer(rect(x - 11, g - 5.5, 22, 1.8, wood, 0.6))
         }
-        prop("mug", at(r0, r1, 0.28) + 6.5) { c, p in
+        prop("mug", benchX + 6.5) { c, p in            // on the bench: moves with it
             let x = p.x
             c.addSublayer(rect(x - 2, g - 9.6, 4, 4.1, NSColor(white: 0.93, alpha: 1), 0.8))
             let handle = CALayer()
@@ -160,7 +166,7 @@ extension LumiHost {
             p.parts["steam"] = steam
         }
         // A ball they kick around (keeps its spot while the island stays open).
-        let bx = min(max(ballX ?? at(r0, r1, 0.78), r0 + 6), r1 - 6)
+        let bx = fit(ballX ?? spot("ball", at(r0, r1, 0.78)))
         ballX = bx
         prop("ball", bx) { c, p in
             let ball = CALayer()
