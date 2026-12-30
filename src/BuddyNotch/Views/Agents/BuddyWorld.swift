@@ -525,6 +525,8 @@ extension LumiHost {
             let from = now[key] ?? layer.position.x
             // Only a buddy the closing edges reach is pushed in; the others stay exactly where they are.
             var to = from < mid ? min(max(from, left.lowerBound), left.upperBound) : min(max(from, rightSpot), rightMax)
+            // Under the notch (in the tunnel): the notch is there closed too, nothing pushes it.
+            if wd.notch.contains(from) { to = from }
             if let i = pushedLeft.firstIndex(of: key) { to = min(left.lowerBound + CGFloat(i) * bw * 0.9, left.upperBound) }
             if let i = pushedRight.firstIndex(of: key) { to = max(rightMax - CGFloat(i) * bw * 0.9, rightSpot) }
             Self.closedX[key] = to - wd.entry

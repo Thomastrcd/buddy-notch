@@ -284,8 +284,10 @@ final class LumiHost: NSView {
                 _ = wd
                 x = worldX[b.agent] ?? entrySpot(i)
             } else if let saved = worldX[b.agent] {
-                // Past the notch (pushed into the right ear as the island closed): stays there, walks back later.
-                if let sn = sneak, saved > sn.notch.upperBound { x = saved }
+                // Past the row (under the notch, or pushed into the right ear as the island closed): stays there,
+                // walks back later.
+                // (Only a working one walks: a resting one is not left hidden under the notch.)
+                if let sn = sneak, saved > roam.upperBound, st == .working || saved > sn.notch.upperBound { x = saved }
                 else { x = min(max(saved, roam.lowerBound), roam.upperBound) }
             } else { x = home - range }
             buddy.position = CGPoint(x: x, y: laneY(lane))
