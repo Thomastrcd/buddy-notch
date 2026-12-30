@@ -112,7 +112,7 @@ final class LumiHost: NSView {
     var music = false { didSet { if music != oldValue { rebuild() } } }
     var world: BuddyWorld? { didSet { if world != oldValue { rebuild() } } }
     var sneak: BuddySneak? { didSet { if sneak != oldValue { rebuild() } } }
-    var closing = false { didSet { if closing && !oldValue { squeeze() } } }
+    var closing = false { didSet { if closing && !oldValue { pendingLayout?.cancel(); squeeze() } } }
     var buddyLayers: [String: CALayer] = [:]
     /// The closed island's row, read when the open island appears (one world: same spots).
     static weak var closedHost: LumiHost?
@@ -175,6 +175,7 @@ final class LumiHost: NSView {
     override func layout() {
         super.layout()
         guard world != nil else { rebuild(); return }
+        guard !closing else { return }        // closing: the squeeze has set where each buddy ends up, keep it
         // The open island is still resizing: rebuild the world once it settles, not on every frame.
         pendingLayout?.cancel()
         let w = DispatchWorkItem { [weak self] in self?.rebuild() }
@@ -184,6 +185,13 @@ final class LumiHost: NSView {
     // Core Animation drops animations when the view leaves the window (island opened / closed): restart them.
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        if world != nil, window == nil {
+            // The open island is gone (closed): its buddies stop here, they must not walk on and move the
+            // closed island's spots.
+            pendingLayout?.cancel(); generation += 1
+            NotificationCenter.default.removeObserver(self)
+            return
+        }
         if world != nil, window != nil, ownX.isEmpty { Self.closedHost?.snapshot() }   // just opened
         rebuild()
         NotificationCenter.default.removeObserver(self)
@@ -208,7 +216,9 @@ final class LumiHost: NSView {
 
     func rebuild() {
         guard let root = layer else { return }
-        snapshot()                            // carry on from where they really are, not where they were heading
+        // Closing: the squeeze already saved where each buddy ends up; they just stand there.
+        let frozen = world != nil && closing
+        if !frozen { snapshot() }             // carry on from where they really are, not where they were heading
         if sneak != nil { Self.closedHost = self }
         root.sublayers?.forEach { $0.removeFromSuperlayer() }
         generation += 1                       // pending behaviours of the old layers stop
@@ -331,6 +341,7 @@ final class LumiHost: NSView {
 
             switch st {
             case .working:
+                if frozen { break }
                 // A little life of its own: walks to random spots, looks around, hops, sits, stretches…
                 let gen = generation
                 if let wd = world {
@@ -408,7 +419,7 @@ extension LumiHost {
     /// Picks the next thing to do, does it, then picks again after a short pause. Behaviours are one-shot
     /// Core Animation animations: nothing runs per frame in the app.
     func live(_ a: Actor, _ gen: Int) {
-        guard gen == generation, a.buddy.superlayer != nil else { return }
+        guard gen == generation, !closing, a.buddy.superlayer != nil else { return }
         var options: [(Double, (Actor) -> Double)] = [
             (46, walk), (12, lookAround), (9, hop), (8, sit), (6, stretch), (5, yawn), (4, spin), (2, trip),
         ]
@@ -497,7 +508,7 @@ extension LumiHost {
         }
         if target == nil, world == nil, abs(to - from) < a.size { to = from > (a.lo + a.hi) / 2 ? a.lo : a.hi }
         worldX[a.key] = to
-        if let wd = world { Self.closedX[a.key] = to - wd.entry }     // same spot on screen once it closes
+        if let wd = world, !closing { Self.closedX[a.key] = to - wd.entry }     // same spot on screen once it closes
         let dist = abs(to - from)
         guard dist > 1 else { return lookAround(a) }
         let d = Double(dist / (a.size * 0.9 * speed)) * 0.85 + 0.3
