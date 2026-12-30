@@ -508,6 +508,7 @@ extension LumiHost {
     func squeeze() {
         guard let wd = world else { return }
         generation += 1                                   // behaviours stop
+        squeezes = [:]; squeezeStart = CACurrentMediaTime()
         let n = CGFloat(max(1, current.count))
         let rowW = max(size * 4.6, n * size * 2.2)
         let bw = size * Self.bodyW
@@ -528,8 +529,10 @@ extension LumiHost {
             if let i = pushedRight.firstIndex(of: key) { to = max(rightMax - CGFloat(i) * bw * 0.9, rightSpot) }
             Self.closedX[key] = to - wd.entry
             worldX[key] = to
-            guard abs(to - from) > 0.5 else { continue }
+            // Stops whatever it was doing (a walk too: its model position is the walk's target, not where it is).
             layer.removeAllAnimations()
+            set(layer) { layer.position.x = from }
+            guard abs(to - from) > 0.5 else { continue }
             let k = abs(layer.transform.m22)
             set(layer) {
                 layer.position.x = to
@@ -552,6 +555,7 @@ extension LumiHost {
             let g = CAKeyframeAnimation(keyPath: "position.x")
             g.values = xs; g.duration = d; g.calculationMode = .linear
             layer.add(g, forKey: "squeeze")
+            squeezes[key] = (g, to > from ? 1 : -1)
         }
     }
 }

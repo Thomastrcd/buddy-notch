@@ -159,6 +159,9 @@ final class LumiHost: NSView {
     var props: [String: Prop] = [:]
     var ballX: CGFloat?
     var pendingLayout: DispatchWorkItem?
+    /// The closing's pushes (and which way each buddy faces), so a rebuild while closing carries them on.
+    var squeezes: [String: (CAKeyframeAnimation, CGFloat)] = [:]
+    var squeezeStart: CFTimeInterval = 0
     var generation = 0
     /// Demo (debug command "buddydemo"): every behaviour in turn, each named under the buddy.
     static var demoUntil = Date.distantPast
@@ -197,9 +200,9 @@ final class LumiHost: NSView {
     // Core Animation drops animations when the view leaves the window (island opened / closed): restart them.
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        if world != nil, window == nil {
-            // The open island is gone (closed): its buddies stop here, they must not walk on and move the
-            // closed island's spots.
+        if window == nil {
+            // Gone (the island opened or closed): its buddies stop here. They must not walk on and move the
+            // spots the other island's buddies start from.
             pendingLayout?.cancel(); generation += 1
             NotificationCenter.default.removeObserver(self)
             return
@@ -228,6 +231,8 @@ final class LumiHost: NSView {
 
     func rebuild() {
         guard let root = layer else { return }
+        // Not laid out yet: every spot would be clamped to the edge (and saved there). layout() rebuilds it.
+        guard bounds.width >= 1 else { return }
         // Closing: the squeeze already saved where each buddy ends up; they just stand there.
         let frozen = world != nil && closing
         if !frozen { snapshot() }             // carry on from where they really are, not where they were heading
@@ -276,6 +281,13 @@ final class LumiHost: NSView {
             } else { x = home - range }
             buddy.position = CGPoint(x: x, y: laneY(lane))
             if lane == 0 { buddy.opacity *= 0.85 }
+            if frozen, let (push, face) = squeezes[b.agent] {
+                // Rebuilt mid-closing: the push goes on from where it was, it does not jump to its end.
+                buddy.transform = CATransform3DMakeScale(face * ls, ls, 1)
+                let p = push.copy() as! CAKeyframeAnimation
+                p.beginTime = squeezeStart; p.fillMode = .backwards
+                buddy.add(p, forKey: "squeeze")
+            }
 
             func legLayer(_ x: CGFloat) -> CALayer {
                 let l = CALayer()
@@ -667,7 +679,8 @@ struct TopWalkers: View {
                 let mid = g.size.width / 2
                 let closedX = mid - m.notchW / 2 - IslandModel.ear / 2 - rowW / 2
                 LumiLayers(buddies: buddies, size: size, music: m.music.playing,
-                           world: BuddyWorld(notch: (mid - m.notchW / 2)...(mid + m.notchW / 2), entry: closedX), closing: m.closing)
+                           world: BuddyWorld(notch: (mid - m.notchW / 2)...(mid + m.notchW / 2), entry: closedX),
+                           closing: m.mode != .expanded)   // from the end of the hover until it is gone (or reopened)
                     .frame(width: g.size.width, height: m.notchH)
             }
             .frame(height: m.notchH)
