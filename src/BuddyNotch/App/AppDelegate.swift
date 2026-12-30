@@ -85,9 +85,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // and keep a ghost "working" buddy and timer forever. Copilot is the only one without ids.
             if agent != "copilot" && session == agent && state != "end" && state != "done" { return }
             // Copilot moved on: a pending notch question was answered elsewhere.
-            if agent == "copilot" && state != "attention" && m.request?.agent == "copilot" { m.cancelPending() }
+            if agent == "copilot" && state != "attention" { m.cancelPending { $0.agent == "copilot" } }
             // Claude stopped / was interrupted: its pending question is gone.
-            if agent == "claude" && (state == "done" || state == "end") && m.request?.session == session { m.cancelPending() }
+            if agent == "claude" && (state == "done" || state == "end") { m.cancelPending { $0.session == session } }
             if state == "end" { m.trusted.remove(session) }
             // Copilot has no session ids: its trust ends with its task, so it never carries over to another one.
             if agent == "copilot" && (state == "done" || state == "end") { m.trusted = m.trusted.filter { !$0.hasPrefix("copilot:") } }

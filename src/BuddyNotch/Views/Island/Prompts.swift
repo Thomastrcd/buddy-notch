@@ -115,6 +115,12 @@ struct PermissionView: View {
                     Text(r.title)
                         .font(.system(size: 13, weight: .semibold)).foregroundColor(.white)
                     Spacer()
+                    if m.waitingCount > 0 {
+                        Text("+\(m.waitingCount) en attente").font(.system(size: 10, weight: .semibold)).foregroundColor(.orange)
+                            .padding(.horizontal, 7).padding(.vertical, 3)
+                            .background(Capsule().fill(Color.orange.opacity(0.14)))
+                            .help("D'autres sessions attendent une réponse : elles s'afficheront ensuite.")
+                    }
                     if !r.project.isEmpty {
                         Text(r.project).font(.system(size: 11, weight: .medium)).foregroundColor(secondary)
                             .padding(.horizontal, 8).padding(.vertical, 3)

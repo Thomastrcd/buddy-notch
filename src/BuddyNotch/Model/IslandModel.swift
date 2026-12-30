@@ -694,8 +694,30 @@ final class IslandModel: ObservableObject {
 
     // Permission lifecycle — main thread only.
 
-    /// Registers a new request; any previous one goes back to the terminal.
+    /// Requests waiting their turn (another session's request is on screen). Answered in order.
+    private var waiting: [(req: PermissionRequest, respond: RespondFn)] = []
+    @Published private(set) var waitingCount = 0
+    /// The agents' hooks give up after 120 s: a request older than this goes back to the terminal unshown.
+    static let requestLife: TimeInterval = 110
+
+    /// Registers a new request. Another session's request on screen: it waits its turn. The same session asking
+    /// again: it moved on, so its previous request goes back to the terminal.
     func begin(_ req: PermissionRequest, respond: @escaping RespondFn) {
+        if let i = waiting.firstIndex(where: { $0.req.session == req.session }) {
+            waiting[i].respond([:]); waiting[i] = (req, respond)
+            agentEvent(agent: req.agent, state: "attention", session: req.session, cwd: req.cwd, message: req.title)
+            return
+        }
+        // Waits behind the one on screen, or behind those queued (between two: the answer's flash).
+        if (request.map { $0.session != req.session } ?? !waiting.isEmpty) {
+            waiting.append((req, respond)); waitingCount = waiting.count
+            agentEvent(agent: req.agent, state: "attention", session: req.session, cwd: req.cwd, message: req.title)
+            return
+        }
+        show(req, respond)
+    }
+
+    private func show(_ req: PermissionRequest, _ respond: @escaping RespondFn) {
         self.respond?([:])
         self.respond = respond
         flashTimer?.invalidate()
@@ -709,8 +731,21 @@ final class IslandModel: ObservableObject {
             self?.buttonsEnabled = true
         }
         askTimer?.invalidate()
-        askTimer = Timer.scheduledTimer(withTimeInterval: 90, repeats: false) { [weak self] _ in
+        // 90 s on screen, and never past the hook's own limit (it may have waited in the queue).
+        let left = min(90, Self.requestLife - Date().timeIntervalSince(req.started))
+        askTimer = Timer.scheduledTimer(withTimeInterval: max(1, left), repeats: false) { [weak self] _ in
             self?.finish([:], flash: nil)
+        }
+    }
+
+    /// The next request in line, if its hook still waits.
+    private func showNext() {
+        guard request == nil else { return }
+        while !waiting.isEmpty {
+            let (req, respond) = waiting.removeFirst()
+            waitingCount = waiting.count
+            if Date().timeIntervalSince(req.started) < Self.requestLife - 5 { show(req, respond); return }
+            respond([:])                                  // too late: its agent asks in the terminal
         }
     }
 
@@ -756,6 +791,12 @@ final class IslandModel: ObservableObject {
     func cancelPending() {
         if request != nil || respond != nil { finish([:], flash: nil) }
     }
+    /// The requests of a session (or agent) that moved on or stopped: on screen or waiting, released.
+    func cancelPending(where gone: (PermissionRequest) -> Bool) {
+        waiting.removeAll { if gone($0.req) { $0.respond([:]); return true }; return false }
+        waitingCount = waiting.count
+        if let r = request, gone(r) { finish([:], flash: nil) }
+    }
 
     /// Answers the pending request exactly once, then resets.
     private func finish(_ response: [String: Any], flash: AgentStatus?) {
@@ -773,6 +814,8 @@ final class IslandModel: ObservableObject {
         } else {
             agent = .idle
         }
-        onFinished?()
+        if waiting.isEmpty { onFinished?() }
+        // The flash shows the answer a moment, then the next one comes.
+        else { DispatchQueue.main.asyncAfter(deadline: .now() + (flash == nil ? 0.1 : 0.6)) { [weak self] in self?.showNext() } }
     }
 }
