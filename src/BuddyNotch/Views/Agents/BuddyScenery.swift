@@ -32,7 +32,9 @@ extension LumiHost {
         var box = CGRect.null
         for n in name == "bench" ? ["bench", "mug"] : [name] {
             guard let c = props[n]?.root else { continue }
-            for l in c.sublayers ?? [] where !(l is CAGradientLayer) && l.frame.width > 0 && l.frame.height > 0 {
+            // Its drawn parts only: not the glow, nor holders as big as the band (the mug's steam).
+            for l in c.sublayers ?? [] where !(l is CAGradientLayer) && l.frame.width > 0 && l.frame.height > 0
+                && l.frame.width < bounds.width / 2 {
                 box = box.union(c.convert(l.frame, to: c.superlayer))
             }
             if n == "plant", let leaves = props[n]?.parts["leaves"] {   // its leaves have no size of their own

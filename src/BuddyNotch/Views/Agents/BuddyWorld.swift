@@ -59,14 +59,16 @@ extension LumiHost {
     func buildWorld(_ root: CALayer) {
         guard let wd = world else { return }
         let w = bounds.width, g = ground
-        // Scenery only where the closed island never reaches: the closed island is the same world, seen narrower.
+        // Usual spots: where the closed island never reaches (it is the same world, seen narrower).
         let ear = IslandModel.ear + 6
         let l0: CGFloat = 18, l1 = wd.notch.lowerBound - ear, r0 = wd.notch.upperBound + ear, r1 = w - 18
         guard l1 - l0 > 60, r1 - r0 > 60 else { return }
         func at(_ a: CGFloat, _ b: CGFloat, _ f: CGFloat) -> CGFloat { a + (b - a) * f }
         props = [:]
         // Where the user put it (Arranger le décor), else its usual spot.
-        sceneryZones = [(l0 + 12)...(l1 - 12), (r0 + 12)...(r1 - 12)]
+        // Anywhere but under the notch itself (it hides them): right up to its sides too, where the closed
+        // island sits (the scenery is only there while it is open).
+        sceneryZones = [(l0 + 12)...(wd.notch.lowerBound - 12), (wd.notch.upperBound + 12)...(r1 - 12)]
         func spot(_ name: String, _ usual: CGFloat) -> CGFloat { Self.savedScenery[name].map { fit(sceneryMid + $0) } ?? usual }
 
         // The notch is a tunnel: buddies fade into it and come out the other side.
