@@ -39,6 +39,8 @@ final class IslandModel: ObservableObject {
     @Published private(set) var arrival: Arrival?
     /// The island is closing (hover just ended): softer resize and fade, see IslandRoot.
     @Published var closing = false
+    /// Just closed: the open island's buddies stay drawn a moment, over the closed row fading in under them.
+    @Published var walkersTail = false
     /// The launch animation just ended: the island closes with a softer, slower handover.
     @Published var afterArrival = false
     private var arrivalTimer: Timer?
@@ -392,6 +394,8 @@ final class IslandModel: ObservableObject {
                     guard let self else { return }
                     self.closing = false
                     guard !self.hovering else { return }
+                    self.walkersTail = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.walkersTail = false }
                     self.tab = .home; self.clipQuery = ""; self.detail = nil; self.editingHome = false; self.jiggle = false
                     self.renamingPage = nil; self.showSetup = false; self.iconPickerFor = nil; self.pageActionsFor = nil
                     self.newPageOpen = false

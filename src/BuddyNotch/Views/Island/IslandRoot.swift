@@ -109,12 +109,11 @@ struct IslandRoot: View {
                     // appear at once over the closed row's buddies (same spots), and stay a moment once it is
                     // closed, until the closed row has faded in under them. Always the open island's geometry,
                     // centred on the notch like the island: resized, the world would be rebuilt.
-                    if shown == .expanded {
+                    if shown == .expanded || m.walkersTail {
                         TopWalkers(m: m)
                             .padding(.horizontal, m.shoulder(.expanded))
                             .frame(width: m.size(.expanded).width + 2 * m.shoulder(.expanded))
-                            .transition(.asymmetric(insertion: .identity,
-                                                    removal: .opacity.animation(.linear(duration: 0).delay(0.2))))
+                            .transition(.identity)
                     }
                 }
                 .frame(width: w, height: size.height, alignment: .top)
