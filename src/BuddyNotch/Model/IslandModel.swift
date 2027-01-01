@@ -861,4 +861,7 @@ final class IslandModel: ObservableObject {
         // The flash shows the answer a moment, then the next one comes.
         else { DispatchQueue.main.asyncAfter(deadline: .now() + (flash == nil ? 0.1 : 0.6)) { [weak self] in self?.showNext() } }
     }
+
+    // Water & breaks widget: live break tracking (water log lives in HydrationStore).
+    @Published var breaks = BreakState()
 }
