@@ -19,6 +19,7 @@ struct Prop {
     var x: CGFloat
     var parts: [String: CALayer] = [:]
     var root: CALayer?                    // holds all its layers: moved as one when the user arranges the scenery
+    var box: CGRect?                      // its outline, when its layers don't tell (in the band, at build time)
 }
 
 extension LumiHost {
@@ -58,126 +59,22 @@ extension LumiHost {
 
     func buildWorld(_ root: CALayer) {
         guard let wd = world else { return }
-        let w = bounds.width, g = ground
+        let w = bounds.width
         // Usual spots: where the closed island never reaches (it is the same world, seen narrower).
         let ear = IslandModel.ear + 6
         let l0: CGFloat = 18, l1 = wd.notch.lowerBound - ear, r0 = wd.notch.upperBound + ear, r1 = w - 18
         guard l1 - l0 > 60, r1 - r0 > 60 else { return }
-        func at(_ a: CGFloat, _ b: CGFloat, _ f: CGFloat) -> CGFloat { a + (b - a) * f }
         props = [:]
-        // Where the user put it (Arranger le décor), else its usual spot.
         // Anywhere but under the notch itself (it hides them): right up to its sides too, where the closed
         // island sits (the scenery is only there while it is open).
         sceneryZones = [(l0 + 12)...(wd.notch.lowerBound - 12), (wd.notch.upperBound + 12)...(r1 - 12)]
-        func spot(_ name: String, _ usual: CGFloat) -> CGFloat { Self.savedScenery[name].map { fit(sceneryMid + $0) } ?? usual }
 
         // The notch is a tunnel: buddies fade into it and come out the other side.
         root.mask = notchMask(wd.notch, from: 0, to: w)
+        buildFurniture(root, notch: wd.notch, left: l0...l1, right: r0...r1)
+        let night = Self.night
+        func rect(_ x: CGFloat, _ y: CGFloat, _ rw: CGFloat, _ rh: CGFloat, _ c: NSColor, _ r: CGFloat = 0.5) -> CALayer { box(x, y, rw, rh, c, r) }
 
-        let wood = NSColor(red: 0.62, green: 0.43, blue: 0.3, alpha: 1)
-        func rect(_ x: CGFloat, _ y: CGFloat, _ rw: CGFloat, _ rh: CGFloat, _ c: NSColor, _ r: CGFloat = 0.5) -> CALayer {
-            let l = CALayer()
-            l.frame = CGRect(x: x, y: y, width: rw, height: rh)
-            l.backgroundColor = c.cgColor; l.cornerRadius = r
-            return l
-        }
-        func prop(_ name: String, _ x: CGFloat, _ build: (CALayer, inout Prop) -> Void) {
-            let c = CALayer(); c.frame = bounds; c.zPosition = 1
-            var p = Prop(x: x)
-            build(c, &p)
-            p.root = c
-            root.addSublayer(c)
-            props[name] = p
-        }
-        let night = { let h = Calendar.current.component(.hour, from: Date()); return h >= 20 || h < 7 }()
-        let warm = NSColor(red: 1, green: 0.82, blue: 0.45, alpha: 1)
-
-        // Street lamp, with a soft warm glow (stronger at night).
-        prop("lamp", spot("lamp", at(l0, l1, 0.06))) { c, p in
-            let x = p.x
-            let glow = CAGradientLayer()
-            glow.type = .radial
-            glow.colors = [warm.withAlphaComponent(night ? 0.55 : 0.3).cgColor, warm.withAlphaComponent(0).cgColor]
-            glow.startPoint = CGPoint(x: 0.5, y: 0.5); glow.endPoint = CGPoint(x: 1, y: 1)
-            glow.frame = CGRect(x: x + 5 - 14, y: 8 - 14, width: 28, height: 28)
-            let flicker = CABasicAnimation(keyPath: "opacity")
-            flicker.fromValue = 0.8; flicker.toValue = 1; flicker.duration = 2.6
-            flicker.autoreverses = true; flicker.repeatCount = .infinity
-            glow.add(flicker, forKey: "flicker")
-            c.addSublayer(glow)
-            c.addSublayer(rect(x - 0.6, 5, 1.2, g - 5, NSColor(white: 0.55, alpha: 1)))
-            c.addSublayer(rect(x - 1, 4, 7.5, 2.2, NSColor(white: 0.72, alpha: 1), 1.1))
-            c.addSublayer(rect(x + 3.6, 6.1, 3, 1.4, warm, 0.7))
-            p.parts["glow"] = glow
-        }
-        // Desk with a laptop: they come and type.
-        prop("desk", spot("desk", at(l0, l1, 0.5))) { c, p in
-            let x = p.x
-            c.addSublayer(rect(x - 10, g - 8, 20, 1.6, wood))
-            c.addSublayer(rect(x - 9, g - 8, 1.3, 8, wood))
-            c.addSublayer(rect(x + 7.7, g - 8, 1.3, 8, wood))
-            c.addSublayer(rect(x - 5, g - 9.2, 10, 1.3, NSColor(white: 0.75, alpha: 1)))
-            c.addSublayer(rect(x - 4.4, g - 15.6, 8.8, 6.5, NSColor(white: 0.35, alpha: 1), 0.8))
-            let screen = rect(x - 3.7, g - 14.9, 7.4, 5.1, NSColor(red: 0.35, green: 0.65, blue: 1, alpha: 0.85), 0.4)
-            for (n, lw) in [4.5, 3.0, 5.2].enumerated() {
-                screen.addSublayer(rect(0.9, 0.9 + CGFloat(n) * 1.3, lw, 0.6, NSColor.white.withAlphaComponent(0.7), 0.3))
-            }
-            c.addSublayer(screen)
-            p.parts["screen"] = screen
-        }
-        // Potted plant, gently swaying.
-        prop("plant", spot("plant", at(l0, l1, 0.93))) { c, p in
-            let x = p.x
-            let leaves = CALayer()
-            leaves.bounds = .zero; leaves.position = CGPoint(x: x, y: g - 5)
-            for r in [-0.6, 0, 0.6] {
-                let leaf = rect(0, 0, 3.4, 8.5, NSColor(red: 0.35, green: 0.78, blue: 0.45, alpha: 1), 1.7)
-                leaf.anchorPoint = CGPoint(x: 0.5, y: 1); leaf.position = .zero
-                leaf.transform = CATransform3DMakeRotation(CGFloat(r), 0, 0, 1)
-                leaves.addSublayer(leaf)
-            }
-            let sway = CABasicAnimation(keyPath: "transform.rotation.z")
-            sway.fromValue = -0.08; sway.toValue = 0.08; sway.duration = 3.2
-            sway.autoreverses = true; sway.repeatCount = .infinity
-            sway.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-            leaves.add(sway, forKey: "sway")
-            c.addSublayer(leaves)
-            c.addSublayer(rect(x - 3.2, g - 5.5, 6.4, 5.5, NSColor(red: 0.74, green: 0.42, blue: 0.28, alpha: 1), 1.2))
-            p.parts["leaves"] = leaves
-        }
-        // Bench, with a steaming mug on it.
-        let benchX = spot("bench", at(r0, r1, 0.28))
-        prop("bench", benchX) { c, p in
-            let x = p.x
-            c.addSublayer(rect(x - 11, g - 11, 22, 1.5, wood, 0.6))
-            for px in [x - 9.5, x + 8.3] {
-                c.addSublayer(rect(px, g - 11, 1.2, 11, wood))
-            }
-            c.addSublayer(rect(x - 11, g - 5.5, 22, 1.8, wood, 0.6))
-        }
-        prop("mug", benchX + 6.5) { c, p in            // on the bench: moves with it
-            let x = p.x
-            c.addSublayer(rect(x - 2, g - 9.6, 4, 4.1, NSColor(white: 0.93, alpha: 1), 0.8))
-            let handle = CALayer()
-            handle.frame = CGRect(x: x + 1.3, y: g - 8.9, width: 2.4, height: 2.4)
-            handle.borderColor = NSColor(white: 0.93, alpha: 1).cgColor; handle.borderWidth = 0.8; handle.cornerRadius = 1.2
-            c.addSublayer(handle)
-            let steam = CALayer(); steam.frame = c.bounds
-            for n in 0..<2 { steam.addSublayer(self.puff(x + CGFloat(n) * 1.4 - 0.7, g - 10, delay: Double(n) * 0.9, d: 1.8)) }
-            c.addSublayer(steam)
-            p.parts["steam"] = steam
-        }
-        // A ball they kick around (keeps its spot while the island stays open).
-        let bx = fit(ballX ?? spot("ball", at(r0, r1, 0.78)))
-        ballX = bx
-        prop("ball", bx) { c, p in
-            let ball = CALayer()
-            ball.bounds = CGRect(x: 0, y: 0, width: 6, height: 6); ball.position = CGPoint(x: bx, y: g - 3)
-            ball.backgroundColor = NSColor(white: 0.95, alpha: 1).cgColor; ball.cornerRadius = 3; ball.masksToBounds = true
-            ball.addSublayer(rect(0, 2.2, 6, 1.6, NSColor(red: 1, green: 0.55, blue: 0.25, alpha: 1), 0))
-            c.addSublayer(ball)
-            p.parts["ball"] = ball
-        }
         // Stars twinkle in the evening.
         if night {
             let c = CALayer(); c.frame = bounds
@@ -235,105 +132,7 @@ extension LumiHost {
 
     // MARK: World behaviours
 
-    /// Goes to a prop (a random one, more often on its own side) and does that prop's thing.
-    func useProp(_ a: Actor) -> Double { useProp(a, nil) }
-    func useProp(_ a: Actor, _ only: String?) -> Double {
-        guard let wd = world, !props.isEmpty else { return walk(a) }
-        let left = a.buddy.position.x < wd.notch.lowerBound
-        let names = ["lamp", "desk", "plant", "bench", "mug", "ball"].filter { props[$0] != nil }
-        let mine = names.filter { (props[$0]!.x < wd.notch.lowerBound) == left }
-        let name = only ?? ((Double.random(in: 0..<1) < 0.8 && !mine.isEmpty ? mine : names).randomElement() ?? "lamp")
-        guard let p = props[name] else { return walk(a) }
-        let from = a.buddy.position.x
-        var spot: CGFloat, look: CGFloat = 0
-        switch name {
-        case "lamp": spot = p.x + 5
-        case "desk": spot = p.x
-        case "plant": spot = p.x - 9; look = 1
-        case "bench": spot = p.x - 4 + .random(in: -2...2)
-        case "mug": spot = p.x - 7; look = 1
-        default:
-            let bx = ballX ?? p.x
-            spot = from < bx ? bx - 8 : bx + 8; look = from < bx ? 1 : -1
-        }
-        // On the other side: through the tunnel first.
-        let crossing = (spot < wd.notch.lowerBound) != left
-        let d1 = crossing ? tunnel(a, to: spot) : walk(a, to: spot)
-        let gen = generation
-        let d2: Double = ["lamp": 1.8, "desk": 2.6, "plant": 2.3, "bench": 3.2, "mug": 1.8, "ball": 1.3][name] ?? 1.5
-        DispatchQueue.main.asyncAfter(deadline: .now() + d1 + 0.1) { [weak self] in
-            guard let self, gen == self.generation else { return }
-            if look != 0 { self.face(a, look) }
-            switch name {
-            case "lamp": self.lampLook(a)
-            case "desk": self.type(a)
-            case "plant": self.water(a)
-            case "bench": _ = self.sit(a)
-            case "mug": self.sip(a)
-            default: self.kick(a, look)
-            }
-        }
-        return d1 + 0.1 + d2
-    }
-
-    private func lampLook(_ a: Actor) {
-        let up = -a.bh * 0.14
-        a.eyes.forEach { $0.add(keys("position.y", [0, up, up, 0], [0, 0.2, 0.8, 1], 1.8, additive: true), forKey: "up") }
-        props["lamp"]?.parts["glow"]?.add(keys("transform.scale", [1, 1.35, 1.1, 1.3, 1], nil, 1.8), forKey: "bright")
-    }
-
-    private func type(_ a: Actor) {
-        let tap = CABasicAnimation(keyPath: "position.y")
-        tap.fromValue = 0; tap.toValue = -a.size * 0.05; tap.isAdditive = true   // from 0: additive on the model value
-        tap.duration = 0.09; tap.autoreverses = true; tap.repeatDuration = 2.6
-        a.buddy.add(tap, forKey: "type")
-        a.legs.forEach { $0.add(keys("transform.rotation.z", [0, 0.12, -0.08, 0.12, 0], nil, 0.5), forKey: "fidget") }
-        let flick = keys("opacity", [0.85, 1, 0.55, 1, 0.75, 1], nil, 0.65)
-        flick.repeatCount = 4
-        props["desk"]?.parts["screen"]?.add(flick, forKey: "flick")
-    }
-
-    private func water(_ a: Actor) {
-        guard let root = layer, let plant = props["plant"] else { return }
-        let sx = a.buddy.position.x + a.bw * 0.5, sy = a.buddy.position.y - a.bh * 0.2
-        for n in 0..<4 {
-            let drop = CALayer()
-            drop.bounds = CGRect(x: 0, y: 0, width: 1.6, height: 2.2); drop.cornerRadius = 0.8
-            drop.backgroundColor = NSColor(red: 0.45, green: 0.75, blue: 1, alpha: 1).cgColor
-            drop.position = CGPoint(x: plant.x, y: ground - 8); drop.opacity = 0; drop.zPosition = 3
-            let fall = CAKeyframeAnimation(keyPath: "position")
-            fall.values = [CGPoint(x: sx, y: sy), CGPoint(x: (sx + plant.x) / 2, y: sy - 4), CGPoint(x: plant.x, y: ground - 8)].map { NSValue(point: $0) }
-            let show = CAKeyframeAnimation(keyPath: "opacity"); show.values = [1, 1, 0]; show.keyTimes = [0, 0.85, 1]
-            let g = CAAnimationGroup(); g.animations = [fall, show]; g.duration = 0.55
-            g.beginTime = CACurrentMediaTime() + Double(n) * 0.18
-            drop.add(g, forKey: "drop")
-            root.addSublayer(drop)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { drop.removeFromSuperlayer() }
-        }
-        a.body.add(keys("transform.rotation.z", [0, 0.25, 0.25, 0], [0, 0.15, 0.6, 1], 1.4), forKey: "pour")
-        // The plant perks up, with a sparkle.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { [weak self] in
-            guard let self else { return }
-            plant.parts["leaves"]?.add(self.keys("transform.scale", [1, 1.35, 0.92, 1.06, 1], nil, 0.8), forKey: "perk")
-            self.float("✦", at: CGPoint(x: plant.x + 3, y: self.ground - 14), color: NSColor(red: 1, green: 0.9, blue: 0.4, alpha: 1))
-        }
-    }
-
-    private func sip(_ a: Actor) {
-        let back = -dir(a) * 0.3
-        a.body.add(keys("transform.rotation.z", [0, back, back, 0], [0, 0.25, 0.75, 1], 1.6), forKey: "sip")
-        a.eyes.forEach { $0.add(keys("transform.scale.y", [1, 0.15, 0.15, 1], [0, 0.25, 0.75, 1], 1.6), forKey: "savour") }
-        if let steam = props["mug"]?.parts["steam"], let mug = props["mug"] {
-            for n in 0..<3 {
-                let p = puff(mug.x + CGFloat(n - 1) * 1.3, ground - 10, delay: Double(n) * 0.15, d: 1.2, once: true)
-                steam.addSublayer(p)
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { p.removeFromSuperlayer() }
-            }
-        }
-        float("♥", at: CGPoint(x: a.buddy.position.x, y: a.buddy.position.y - a.bh * 0.9), color: NSColor.systemPink, delay: 0.5)
-    }
-
-    private func kick(_ a: Actor, _ k: CGFloat) {
+    func kick(_ a: Actor, _ k: CGFloat) {
         guard let wd = world, let ball = props["ball"]?.parts["ball"], let from = ballX else { return }
         a.buddy.add(keys("position.y", [0, -a.size * 0.2, 0], nil, 0.3, additive: true), forKey: "kick")
         a.legs.last?.add(keys("transform.rotation.z", [0, -k * 0.7, 0], nil, 0.3), forKey: "kick")
@@ -434,7 +233,7 @@ extension LumiHost {
         t.string = text; t.font = NSFont.systemFont(ofSize: 0, weight: .bold); t.fontSize = size * 0.6
         t.foregroundColor = color.cgColor; t.alignmentMode = .center
         t.contentsScale = NSScreen.main?.backingScaleFactor ?? 2
-        t.bounds = CGRect(x: 0, y: 0, width: size, height: size * 0.8)
+        t.bounds = CGRect(x: 0, y: 0, width: size * 2.4, height: size * 0.8)   // room for two letters (GG)
         t.position = p; t.opacity = 0; t.zPosition = 4
         let rise = CABasicAnimation(keyPath: "position.y"); rise.fromValue = p.y; rise.toValue = p.y - size * 0.7
         let fade = CAKeyframeAnimation(keyPath: "opacity"); fade.values = [0, 1, 1, 0]; fade.keyTimes = [0, 0.2, 0.6, 1]

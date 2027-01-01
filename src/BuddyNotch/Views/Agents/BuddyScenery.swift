@@ -1,13 +1,13 @@
 import AppKit
 
-/// "Arranger le décor" (right-click on the open island): the user drags the props (lamp, desk, plant, bench
-/// with its mug, ball) along the top band. They stay out of the notch and out of the closed island's reach
+/// "Arranger le décor" (right-click on the open island, or the inventory): the user drags what is out (see
+/// BuddyFurniture) along the top band. They stay out of the notch and out of the closed island's reach
 /// (the zones), and keep their spot, saved as an offset from the notch, across openings and restarts.
 extension LumiHost {
     static let sceneryKey = "buddyScenery"
     static let sceneryReset = Notification.Name("buddySceneryReset")
-    /// The props one can move, smallest first (the ball wins when they overlap). The mug rides on the bench.
-    static let movableProps = ["ball", "lamp", "plant", "desk", "bench"]
+    /// What one can move: all that is out, the ball first (it wins when they overlap).
+    var movableProps: [String] { Self.placed.sorted { a, _ in a == "ball" }.filter { props[$0] != nil } }
 
     /// Saved spots: offset from the notch's middle, per prop.
     static var savedScenery: [String: CGFloat] {
@@ -16,6 +16,7 @@ extension LumiHost {
     }
     static func resetScenery() {
         IslandModel.defaults.removeObject(forKey: sceneryKey)
+        IslandModel.defaults.removeObject(forKey: placedKey)
         NotificationCenter.default.post(name: sceneryReset, object: nil)
     }
 
@@ -26,32 +27,28 @@ extension LumiHost {
         return sceneryZones.map { min(max(x, $0.lowerBound), $0.upperBound) }.min { abs($0 - x) < abs($1 - x) } ?? x
     }
 
-    /// Where a prop is drawn (the bench with its mug), a little larger to grab.
+    /// Where a prop is drawn, a little larger to grab.
     func propFrame(_ name: String) -> CGRect? {
         if name == "ball" { return props["ball"]?.parts["ball"]?.frame.insetBy(dx: -4, dy: -4) }
+        guard let p = props[name], let c = p.root else { return nil }
+        // Built with its own outline: moved along since (the container's offset).
+        if let b = p.box { return b.offsetBy(dx: c.position.x - bounds.midX, dy: 0).insetBy(dx: -3, dy: -3) }
         var box = CGRect.null
-        for n in name == "bench" ? ["bench", "mug"] : [name] {
-            guard let c = props[n]?.root else { continue }
-            // Its drawn parts only: not the glow, nor holders as big as the band (the mug's steam).
-            for l in c.sublayers ?? [] where !(l is CAGradientLayer) && l.frame.width > 0 && l.frame.height > 0
-                && l.frame.width < bounds.width / 2 {
-                box = box.union(c.convert(l.frame, to: c.superlayer))
-            }
-            if n == "plant", let leaves = props[n]?.parts["leaves"] {   // its leaves have no size of their own
-                let p = c.convert(leaves.position, to: c.superlayer)
-                box = box.union(CGRect(x: p.x - 5, y: p.y - 9, width: 10, height: 9))
-            }
+        // Its drawn parts only: not the glow, nor holders as big as the band (steam, flames).
+        for l in c.sublayers ?? [] where !(l is CAGradientLayer) && l.frame.width > 0 && l.frame.height > 0
+            && l.frame.width < bounds.width / 2 {
+            box = box.union(c.convert(l.frame, to: c.superlayer))
         }
         return box.isNull ? nil : box.insetBy(dx: -3, dy: -3)
     }
-    func propAt(_ p: CGPoint) -> String? { Self.movableProps.first { propFrame($0)?.contains(p) == true } }
+    func propAt(_ p: CGPoint) -> String? { movableProps.first { propFrame($0)?.contains(p) == true } }
 
     /// Dashed outlines around what can be moved, while arranging.
     func showOutlines() {
         outlines.forEach { $0.removeFromSuperlayer() }
         outlines = []
         guard arranging, world != nil, let root = layer else { return }
-        for name in Self.movableProps {
+        for name in movableProps {
             guard let f = propFrame(name) else { continue }
             let o = CAShapeLayer()
             o.path = CGPath(roundedRect: f, cornerWidth: 3, cornerHeight: 3, transform: nil)
@@ -72,11 +69,10 @@ extension LumiHost {
                 ball.removeAllAnimations()
                 ball.position.x = x; ballX = x
             } else {
-                for n in name == "bench" ? ["bench", "mug"] : [name] { props[n]?.root?.position.x += dx }
+                p.root?.position.x += dx
             }
         }
         props[name]?.x = x
-        if name == "bench" { props["mug"]?.x += dx }
         showOutlines()
     }
 
@@ -105,6 +101,6 @@ extension LumiHost {
     }
     override func resetCursorRects() {
         guard arranging, world != nil else { return }
-        for name in Self.movableProps { if let f = propFrame(name) { addCursorRect(f, cursor: .openHand) } }
+        for name in movableProps { if let f = propFrame(name) { addCursorRect(f, cursor: .openHand) } }
     }
 }

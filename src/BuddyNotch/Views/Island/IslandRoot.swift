@@ -135,12 +135,17 @@ struct IslandRoot: View {
                     Button((m.meetingAuto ? "✓ " : "    ") + "Mode réunion automatique (caméra / micro)") {
                         m.meetingAuto.toggle()
                     }
-                    if m.hovering && !m.sessions.isEmpty {
+                    if m.hovering {
                         Divider()
+                        Button("    Inventaire du décor…") {
+                            withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                                m.tab = .home; m.detail = nil; m.showSetup = false; m.showInventory = true
+                            }
+                        }
                         Button(m.arrangingScenery ? "✓ Arranger le décor (glisse les éléments, re-clic pour finir)" : "    Arranger le décor") {
                             m.arrangingScenery.toggle()
                         }
-                        Button("    Remettre le décor d'origine") { LumiHost.resetScenery() }
+                        Button("    Remettre le décor d'origine") { m.resetScenery() }
                     }
                     Divider()
                     Button("Réglages…") { m.openSettings?() }

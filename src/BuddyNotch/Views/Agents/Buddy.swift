@@ -179,6 +179,8 @@ final class LumiHost: NSView {
     var dragging: (name: String, grab: CGFloat)?
     var sceneryZones: [ClosedRange<CGFloat>] = []
     private var sceneryObserver: Any?
+    private var placedObserver: Any?
+    private var previewObserver: Any?
     /// Together (see BuddyTogether): when each buddy's current behaviour ends, and until when one is taken
     /// by another for something they do together.
     var busyUntil: [String: CFTimeInterval] = [:]
@@ -200,6 +202,16 @@ final class LumiHost: NSView {
         sceneryObserver = NotificationCenter.default.addObserver(forName: Self.sceneryReset, object: nil, queue: .main) { [weak self] _ in
             guard let self, self.world != nil else { return }
             self.ballX = nil; self.rebuild()
+        }
+        // Put out or away from the inventory: drawn again (the buddies stay where they are).
+        placedObserver = NotificationCenter.default.addObserver(forName: Self.sceneryChanged, object: nil, queue: .main) { [weak self] _ in
+            guard let self, self.world != nil else { return }
+            if !Self.placed.contains("ball") { self.ballX = nil }
+            self.rebuild()
+        }
+        previewObserver = NotificationCenter.default.addObserver(forName: Self.previewNote, object: nil, queue: .main) { [weak self] n in
+            guard let self, self.window != nil, let id = n.object as? String else { return }
+            self.preview(id)
         }
     }
     required init?(coder: NSCoder) { nil }
@@ -506,11 +518,8 @@ extension LumiHost {
             let compact: [(String, (Actor) -> Double)] = world != nil ? [] : (sneak == nil ? [] : [("Se faufiler", sneakOut)]) + [("Changer de voie", changeLane)]
             let list: [(String, (Actor) -> Double)] = compact + [("Marcher", walk), ("Regarder", lookAround), ("Sautiller", hop),
                 ("S'asseoir", sit), ("S'étirer", stretch), ("Bâiller", yawn), ("Pirouette", spin), ("Trébucher", trip),
-                ("Danser", dance)] + (world == nil ? [] : [
-                ("Lampadaire", { self.useProp($0, "lamp") }), ("Bureau", { self.useProp($0, "desk") }),
-                ("Arroser", { self.useProp($0, "plant") }), ("Banc", { self.useProp($0, "bench") }),
-                ("Café", { self.useProp($0, "mug") }), ("Ballon", { self.useProp($0, "ball") }),
-                ("Changer de voie", changeLane), ("Tunnel", tunnel)])
+                ("Danser", dance)] + (world == nil ? [] : soloActions().map { _, act in
+                    (act.name, { (b: Actor) in self.useProp(b, act.id) }) } + [("Changer de voie", changeLane), ("Tunnel", tunnel)])
             let id = ObjectIdentifier(a.buddy)
             let n = demoSteps[id] ?? 0
             if n < list.count {
@@ -715,7 +724,7 @@ struct TopWalkers: View {
     @ObservedObject var m: IslandModel
     var body: some View {
         let buddies = LumiRow.buddies(m.sessions)
-        if !buddies.isEmpty {
+        if !buddies.isEmpty || m.showInventory {          // the inventory shows the scenery even with nobody at work
             GeometryReader { g in
                 let size: CGFloat = 13                                    // the closed island's buddy size
                 let rowW = max(size * 4.6, CGFloat(buddies.count) * size * 2.2)

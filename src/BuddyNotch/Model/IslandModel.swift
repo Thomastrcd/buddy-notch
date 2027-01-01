@@ -43,6 +43,47 @@ final class IslandModel: ObservableObject {
     @Published var walkersTail = false
     /// "Arranger le décor": the open island's props can be dragged (ends when the island closes).
     @Published var arrangingScenery = false
+    /// The scenery inventory (home tab): what is out, what is put away, and a preview of each action.
+    @Published var showInventory = false
+    @Published var sceneryVersion = 0          // bumped when the scenery changes: the inventory redraws
+    private var previewUntil = Date.distantPast
+
+    func setFurniture(_ id: String, out: Bool) {
+        var p = LumiHost.placed
+        if out { if !p.contains(id) { p.append(id) } } else {
+            p.removeAll { $0 == id }
+            var saved = LumiHost.savedScenery; saved[id] = nil; LumiHost.savedScenery = saved   // next time: a free spot
+        }
+        LumiHost.placed = p
+        sceneryVersion += 1
+    }
+    func resetScenery() { LumiHost.resetScenery(); sceneryVersion += 1 }
+
+    /// A buddy shows the action now: the piece is put out if needed, and if no (or not enough) buddy is at work,
+    /// stand-ins come along for a little while.
+    func previewFurniture(_ actionID: String) {
+        guard let (f, act) = LumiHost.action(actionID) else { return }
+        var wait = 0.0
+        if !LumiHost.placed.contains(f.id) { setFurniture(f.id, out: true); wait = 0.4 }
+        let need = act.duo != nil ? 2 : 1
+        var count = Set(sessions.filter { $0.state == .working }.map(\.agent)).count
+        let now = Date()
+        for agent in ["claude", "codex", "cursor", "copilot", "antigravity"] where count < need && !sessions.contains(where: { $0.agent == agent }) {
+            sessions.append(AgentSession(id: "demo-preview-" + agent, agent: agent, project: "aperçu", state: .working,
+                                         message: "", since: now, updated: now))
+            count += 1; wait = 1.2
+        }
+        if sessions.contains(where: { $0.id.hasPrefix("demo-preview-") }) {
+            previewUntil = now.addingTimeInterval(40)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 40.5) { [weak self] in
+                guard let self, Date() >= self.previewUntil else { return }
+                self.sessions.removeAll { $0.id.hasPrefix("demo-preview-") }
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
+            NotificationCenter.default.post(name: LumiHost.previewNote, object: actionID)
+        }
+    }
     /// The launch animation just ended: the island closes with a softer, slower handover.
     @Published var afterArrival = false
     private var arrivalTimer: Timer?
@@ -405,7 +446,7 @@ final class IslandModel: ObservableObject {
                     self.walkersTail = true
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.walkersTail = false }
                     self.tab = .home; self.clipQuery = ""; self.detail = nil; self.editingHome = false; self.jiggle = false
-                    self.renamingPage = nil; self.showSetup = false; self.iconPickerFor = nil; self.pageActionsFor = nil
+                    self.renamingPage = nil; self.showSetup = false; self.showInventory = false; self.iconPickerFor = nil; self.pageActionsFor = nil
                     self.newPageOpen = false
                 }
             }
@@ -673,7 +714,7 @@ final class IslandModel: ObservableObject {
         case .dictation:  return CGSize(width: max(460, notchW + 2 * Self.echoEar), height: notchH + 46)
         case .expanded:
             if tab == .home && editingHome { return CGSize(width: 790, height: notchH + 280) }
-            if tab == .home && (detail != nil || showSetup) { return CGSize(width: 600, height: notchH + 280) }
+            if tab == .home && (detail != nil || showSetup || showInventory) { return CGSize(width: 600, height: notchH + 280) }
             return CGSize(width: 560, height: notchH + 168)
         case .prompter:   return CGSize(width: 580, height: notchH + 150)
         case .drop:       return CGSize(width: 440, height: notchH + 118)

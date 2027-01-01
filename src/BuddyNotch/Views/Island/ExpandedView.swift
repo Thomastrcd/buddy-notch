@@ -67,6 +67,8 @@ struct ExpandedView: View {
                         Spacer()
                     }
                     .padding(.horizontal, 18)
+                } else if m.tab == .home && m.showInventory {
+                    InventoryHeader(m: m)
                 } else if m.tab == .home && m.showSetup {
                     HStack {
                         Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { m.showSetup = false } } label: {
@@ -125,7 +127,8 @@ struct ExpandedView: View {
 
             switch m.tab {
             case .home:
-                if m.showSetup {
+                if m.showInventory { SceneryInventory(m: m).frame(height: 236) }
+                else if m.showSetup {
                     ScrollView(showsIndicators: false) { SetupList(m: m, compact: true).padding(.horizontal, 22).padding(.vertical, 4) }
                         .frame(height: 230)
                 } else if let d = m.detail { DetailView(m: m, card: d).transition(.opacity.combined(with: .scale(scale: 0.97))) }
