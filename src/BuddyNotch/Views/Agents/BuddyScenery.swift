@@ -76,8 +76,9 @@ extension LumiHost {
         showOutlines()
     }
 
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { arranging }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { world != nil }
     override func mouseDown(with e: NSEvent) {
+        if !arranging, world != nil, propAt(convert(e.locationInWindow, from: nil)) != nil { openInventory?(); return }
         guard arranging, world != nil else { return super.mouseDown(with: e) }
         let p = convert(e.locationInWindow, from: nil)
         guard let name = propAt(p), let x = props[name]?.x else { return }
@@ -100,7 +101,7 @@ extension LumiHost {
         window?.invalidateCursorRects(for: self)
     }
     override func resetCursorRects() {
-        guard arranging, world != nil else { return }
-        for name in movableProps { if let f = propFrame(name) { addCursorRect(f, cursor: .openHand) } }
+        guard world != nil, arranging || openInventory != nil else { return }
+        for name in movableProps { if let f = propFrame(name) { addCursorRect(f, cursor: arranging ? .openHand : .pointingHand) } }
     }
 }

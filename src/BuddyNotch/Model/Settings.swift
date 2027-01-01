@@ -108,4 +108,12 @@ enum OpenMode: String, CaseIterable { case instant, delay, click
         case .click:   return "Ouverture au clic"
         }
     }
+    /// In the right-click menu, under "Ouverture du notch".
+    var short: String {
+        switch self {
+        case .instant: return "Au survol, tout de suite"
+        case .delay:   return "Au survol, après un court délai"
+        case .click:   return "Au clic"
+        }
+    }
 }

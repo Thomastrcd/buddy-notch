@@ -128,27 +128,33 @@ struct IslandRoot: View {
                     return true
                 }
                 .contextMenu {
-                    ForEach(OpenMode.allCases, id: \.self) { o in
-                        Button((m.openMode == o ? "✓ " : "    ") + o.title) { m.openMode = o }
+                    // Native sections and checkmarks (no hand-made "✓" / padded titles).
+                    Section("Ouverture du notch") {
+                        Picker("Ouverture", selection: $m.openMode) {
+                            ForEach(OpenMode.allCases, id: \.self) { o in Text(o.short).tag(o) }
+                        }
+                        .pickerStyle(.inline).labelsHidden()
                     }
-                    Divider()
-                    Button((m.meetingAuto ? "✓ " : "    ") + "Mode réunion automatique (caméra / micro)") {
-                        m.meetingAuto.toggle()
+                    Section("Réunions") {
+                        Toggle("Mode réunion auto (caméra ou micro allumé)", isOn: $m.meetingAuto)
                     }
-                    if m.hovering {
-                        Divider()
-                        Button("    Inventaire du décor…") {
-                            withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-                                m.tab = .home; m.detail = nil; m.showSetup = false; m.showInventory = true
+                    Section("Décor et personnages") {
+                        if m.hovering {
+                            Button {
+                                withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                                    m.tab = .home; m.detail = nil; m.showSetup = false; m.showInventory = true
+                                }
+                            } label: { Label("Ouvrir l'inventaire…", systemImage: "shippingbox") }
+                            Toggle("Déplacer les éléments à la souris", isOn: $m.arrangingScenery)
+                            Button(role: .destructive) { m.resetScenery() } label: {
+                                Label("Remettre le décor d'origine", systemImage: "arrow.counterclockwise")
                             }
+                        } else {
+                            Text("Ouvre le notch pour gérer le décor")
                         }
-                        Button(m.arrangingScenery ? "✓ Arranger le décor (glisse les éléments, re-clic pour finir)" : "    Arranger le décor") {
-                            m.arrangingScenery.toggle()
-                        }
-                        Button("    Remettre le décor d'origine") { m.resetScenery() }
                     }
                     Divider()
-                    Button("Réglages…") { m.openSettings?() }
+                    Button { m.openSettings?() } label: { Label("Réglages…", systemImage: "gearshape") }
                 }
                 // Glow on the lower outline only: the top edge (menu bar) stays dark.
                 .overlay(ZStack {

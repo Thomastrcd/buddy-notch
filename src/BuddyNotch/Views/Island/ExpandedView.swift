@@ -100,6 +100,15 @@ struct ExpandedView: View {
                         }
                         Spacer()
                         if m.pages.count > 1 { PageDots(m: m) }
+                        // The scenery's way in, visible (not only in the right-click menu).
+                        Button {
+                            withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { m.showInventory = true }
+                        } label: {
+                            Label("Décor", systemImage: "shippingbox.fill").font(.system(size: 10, weight: .semibold)).foregroundColor(.white)
+                                .padding(.horizontal, 8).padding(.vertical, 3)
+                                .background(Capsule().fill(Color.white.opacity(0.1)))
+                        }
+                        .buttonStyle(.plain).help("Décor et personnages : inventaire, niveaux, déplacer les éléments")
                     }
                     .padding(.horizontal, 18)
                 }
