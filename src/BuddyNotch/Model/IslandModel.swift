@@ -885,4 +885,8 @@ final class IslandModel: ObservableObject {
         // The flash shows the answer a moment, then the next one comes.
         else { DispatchQueue.main.asyncAfter(deadline: .now() + (flash == nil ? 0.1 : 0.6)) { [weak self] in self?.showNext() } }
     }
+
+    // CI & PR widget (CIService, through gh)
+    @Published var ci = CIState()
+    var ciRefresh: (() -> Void)?
 }
