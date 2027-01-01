@@ -12,6 +12,8 @@ struct Furniture {
     /// Default spot of the original scenery: which side of the notch, and how far along it (0…1).
     /// nil: the first free spot when it is placed.
     var usual: (right: Bool, at: CGFloat)? = nil
+    /// Total XP (all agents) that unlocks it (0: always there). See BuddyXP.
+    var unlockXP: Int = 0
     let actions: [FurnitureAction]
     /// Draws it at `x` (ground `g`) into its own layer; keeps the layers its actions animate in `p.parts`.
     let draw: (_ host: LumiHost, _ c: CALayer, _ p: inout Prop, _ x: CGFloat, _ g: CGFloat) -> Void
@@ -185,7 +187,7 @@ extension LumiHost {
 
         // New pieces (in the inventory at first).
         Furniture(id: "shelf", name: "Bibliothèque", symbol: "books.vertical.fill", blurb: "Ils y prennent un livre et lisent un moment.",
-                  actions: [
+                  unlockXP: XPCurve.threshold(2), actions: [
             FurnitureAction(id: "read", name: "Lire un livre", duration: 3.6,
                             stand: { _, p, _ in (p.x + 12, -1) }, run: { h, a, p in h.read(a, p) }),
         ]) { h, c, p, x, g in
@@ -206,7 +208,7 @@ extension LumiHost {
             }
         },
         Furniture(id: "radio", name: "Radio", symbol: "radio.fill", blurb: "Un bouton, du son : ils dansent.",
-                  actions: [
+                  unlockXP: XPCurve.threshold(3), actions: [
             FurnitureAction(id: "radio", name: "Monter le son", duration: 3.2,
                             stand: { _, p, _ in (p.x - 11, 1) }, run: { h, a, p in h.radio(a, p) }),
         ]) { h, c, p, x, g in
@@ -219,7 +221,7 @@ extension LumiHost {
             p.parts["grille"] = grille
         },
         Furniture(id: "pouf", name: "Pouf", symbol: "moon.zzz.fill", blurb: "Le coin sieste, avec de vrais Zzz.",
-                  actions: [
+                  unlockXP: XPCurve.threshold(4), actions: [
             FurnitureAction(id: "nap", name: "Faire la sieste", duration: 5.4,
                             stand: { _, p, _ in (p.x, 0) }, run: { h, a, p in h.nap(a, p) }),
         ]) { h, c, p, x, g in
@@ -232,7 +234,7 @@ extension LumiHost {
             p.parts["cushion"] = cushion
         },
         Furniture(id: "trampoline", name: "Trampoline", symbol: "figure.gymnastics", blurb: "Trois rebonds, et un salto pour finir.",
-                  actions: [
+                  unlockXP: XPCurve.threshold(5), actions: [
             FurnitureAction(id: "bounce", name: "Rebondir", duration: 2.9,
                             stand: { _, p, _ in (p.x, 0) }, run: { h, a, p in h.bounce(a, p) }),
         ]) { h, c, p, x, g in
@@ -243,7 +245,7 @@ extension LumiHost {
             p.parts["mat"] = mat
         },
         Furniture(id: "telescope", name: "Télescope", symbol: "binoculars.fill", blurb: "On y guette les étoiles filantes.",
-                  actions: [
+                  unlockXP: XPCurve.threshold(6), actions: [
             FurnitureAction(id: "stars", name: "Observer le ciel", duration: 3.4,
                             stand: { _, p, _ in (p.x - 7, 1) }, run: { h, a, p in h.stargaze(a, p) }),
         ]) { h, c, p, x, g in
@@ -258,7 +260,7 @@ extension LumiHost {
             p.parts["tube"] = tube
         },
         Furniture(id: "fire", name: "Feu de camp", symbol: "flame.fill", blurb: "Ça crépite : on s'y réchauffe, on y grille un marshmallow.",
-                  actions: [
+                  unlockXP: XPCurve.threshold(7), actions: [
             FurnitureAction(id: "warm", name: "Se réchauffer", duration: 3.2,
                             stand: { _, p, _ in (p.x - 11, 1) }, run: { h, a, p in h.warm(a, p) }),
             FurnitureAction(id: "roast", name: "Griller un marshmallow", duration: 3.8,
@@ -291,7 +293,7 @@ extension LumiHost {
             p.box = CGRect(x: x - 7, y: g - 10, width: 14, height: 10)
         },
         Furniture(id: "arcade", name: "Borne d'arcade", symbol: "gamecontroller.fill", blurb: "Une partie endiablée… et un GG.",
-                  actions: [
+                  unlockXP: XPCurve.threshold(8), actions: [
             FurnitureAction(id: "play", name: "Faire une partie", duration: 3.4,
                             stand: { _, p, _ in (p.x, 0) }, run: { h, a, p in h.play(a, p) }),
         ]) { h, c, p, x, g in
