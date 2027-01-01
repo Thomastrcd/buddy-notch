@@ -26,7 +26,7 @@ struct CompactView: View {
 
     /// The notch and the right ear in the buddy row's coordinates (the row is centred in the left ear).
     private var sneakGeometry: BuddySneak {
-        let n = CGFloat(max(1, LumiRow.buddies(m.sessions).count))
+        let n = CGFloat(max(1, LumiRow.buddies(m.sessions, subagents: m.subagents).count))
         let rowW = max(13 * 4.6, n * 13 * 2.2)
         let notchStart = IslandModel.ear - (IslandModel.ear - rowW) / 2
         return BuddySneak(notch: notchStart...(notchStart + m.notchW),
@@ -56,7 +56,7 @@ struct CompactView: View {
         case .denied:    Image(systemName: "xmark.circle.fill").foregroundColor(.red).font(.system(size: 15))
         case .idle:
             if !m.sessions.isEmpty {
-                LumiRow(sessions: m.sessions, size: 13, music: m.music.playing, sneak: sneakGeometry)
+                LumiRow(sessions: m.sessions, subagents: m.subagents, size: 13, music: m.music.playing, sneak: sneakGeometry)
             } else {
                 Artwork(image: m.music.artwork, size: 20)
             }

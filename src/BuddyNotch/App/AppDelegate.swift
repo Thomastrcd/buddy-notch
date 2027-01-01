@@ -89,12 +89,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // Claude stopped / was interrupted: its pending question is gone.
             if agent == "claude" && (state == "done" || state == "end") { m.cancelPending { $0.session == session } }
             if state == "end" { m.trusted.remove(session) }
+            if state == "done" || state == "end" { m.subagentsParent(session, state: state) }
             // Copilot has no session ids: its trust ends with its task, so it never carries over to another one.
             if agent == "copilot" && (state == "done" || state == "end") { m.trusted = m.trusted.filter { !$0.hasPrefix("copilot:") } }
             // One Copilot line: `show` (notification) carries no session id.
             m.agentEvent(agent: agent, state: state, session: agent == "copilot" ? "copilot" : session,
                          cwd: cwd, message: message, event: event)
         }
+        server.onSubagent = { [weak self] e in self?.model.subagentEvent(e) }
         // close hook (postToolUse / agentStop): the request was settled elsewhere.
         server.onClose = { [weak self] in self?.model.cancelPending() }
         server.start()

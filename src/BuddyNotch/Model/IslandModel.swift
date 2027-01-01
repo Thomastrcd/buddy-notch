@@ -43,6 +43,28 @@ final class IslandModel: ObservableObject {
     @Published var walkersTail = false
     /// "Arranger le décor": the open island's props can be dragged (ends when the island closes).
     @Published var arrangingScenery = false
+    /// Sub-agents at work (Claude's Agent tool): each one is a mini buddy next to its parent.
+    @Published private(set) var subagents: [SubAgent] = []
+    func subagentEvent(_ e: SubAgentEvent) {
+        switch e.phase {
+        case .start:
+            guard !subagents.contains(where: { $0.id == e.id && !e.id.isEmpty }) else { return }
+            subagents.append(SubAgent(id: e.id.isEmpty ? UUID().uuidString : e.id, session: e.session, agent: e.agent,
+                                      title: e.title, kind: e.kind, background: e.background, since: Date()))
+        case .toolDone:
+            // A background one only returns its launch here: it ends at SubagentStop.
+            subagents.removeAll { $0.id == e.id && !$0.background }
+        case .stop:
+            // Which one stopped, when the hook says; else the oldest background one of that session.
+            if let i = subagents.firstIndex(where: { $0.id == e.id }) { subagents.remove(at: i) }
+            else if let i = subagents.firstIndex(where: { $0.session == e.session && $0.background }) { subagents.remove(at: i) }
+        }
+    }
+    /// The parent stopped (its foreground sub-agents with it) or left (all of them); ghosts after 30 min.
+    func subagentsParent(_ session: String, state: String) {
+        let stale = Date().addingTimeInterval(-1800)
+        subagents.removeAll { $0.since < stale || ($0.session == session && (state == "end" || (state == "done" && !$0.background))) }
+    }
     /// The scenery inventory (home tab): what is out, what is put away, and a preview of each action.
     @Published var showInventory = false
     @Published var sceneryVersion = 0          // bumped when the scenery changes: the inventory redraws

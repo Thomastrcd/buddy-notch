@@ -56,11 +56,21 @@ struct Firefly: View {
 struct LumiRow: View {
     @Environment(\.docRender) var doc
     let sessions: [AgentSession]
+    var subagents: [SubAgent] = []
     var size: CGFloat = 11
     var showLogos = false
     var music = false
     var sneak: BuddySneak? = nil
     /// One buddy per AI in use (Claude, Copilot, Codex, Cursor…); its state is the most urgent of its sessions.
+    /// Its sub-agents follow each buddy (three at most per buddy: the notch is small).
+    static func buddies(_ sessions: [AgentSession], subagents: [SubAgent]) -> [Buddy] {
+        buddies(sessions).flatMap { b in
+            [b] + subagents.filter { $0.agent == b.agent }.prefix(3).map {
+                Buddy(agent: b.agent + "#" + $0.id, state: .working, parent: b.agent,
+                      title: [$0.kind, $0.title].filter { !$0.isEmpty }.joined(separator: " · "))
+            }
+        }
+    }
     static func buddies(_ sessions: [AgentSession]) -> [Buddy] {
         var order: [String] = []
         var best: [String: AgentState] = [:]
@@ -72,7 +82,7 @@ struct LumiRow: View {
         return order.map { Buddy(agent: $0, state: best[$0] ?? .done) }
     }
     var body: some View {
-        let buddies = Self.buddies(sessions)
+        let buddies = Self.buddies(sessions, subagents: subagents)
         VStack(spacing: 1) {
             Group {
                 if doc {
@@ -85,15 +95,17 @@ struct LumiRow: View {
             }
                 .frame(width: max(size * 4.6, CGFloat(buddies.count) * size * 2.2), height: size * 2.2)
             if showLogos {
-                HStack(spacing: size * 0.8) { ForEach(buddies, id: \.agent) { b in AgentLogo(agent: b.agent, size: size * 0.9) } }
+                HStack(spacing: size * 0.8) { ForEach(buddies.filter { $0.parent == nil }, id: \.agent) { b in AgentLogo(agent: b.agent, size: size * 0.9) } }
             }
         }
-        .help(sessions.map { "\($0.name) · \($0.project)" }.joined(separator: "\n"))
+        .help((sessions.map { "\($0.name) · \($0.project)" } + subagents.map { "  ↳ " + ($0.kind.isEmpty ? "Sous-agent" : $0.kind) + ($0.title.isEmpty ? "" : " · " + $0.title) })
+            .joined(separator: "\n"))
     }
 }
 
 /// Little walking buddies (one per agent) drawn with CALayers and repeating CAAnimations: no per-frame work in the app (≈ 0 % CPU).
-struct Buddy: Equatable { let agent: String; let state: AgentState }
+/// `agent` is the key (a mini buddy's is "parent#id"); `parent`: set for a sub-agent's mini buddy.
+struct Buddy: Equatable { let agent: String; let state: AgentState; var parent: String? = nil; var title = "" }
 
 struct LumiLayers: NSViewRepresentable {
     let buddies: [Buddy]
@@ -225,8 +237,16 @@ final class LumiHost: NSView {
 
     func set(_ buddies: [Buddy], _ size: CGFloat) {
         guard buddies != current || size != self.size else { return }
+        // Sub-agents done: a little sparkle where their mini buddy was.
+        let gone = current.filter { $0.parent != nil && !buddies.contains($0) }.compactMap { b in
+            buddyLayers[b.agent].map { ($0.presentation()?.position ?? $0.position, b.agent) }
+        }
         current = buddies; self.size = size
         rebuild()
+        for (p, key) in gone {
+            float("✦", at: CGPoint(x: p.x, y: p.y - size * 0.3), color: NSColor(red: 1, green: 0.9, blue: 0.45, alpha: 1))
+            worldX[key] = nil; Self.closedX[key] = nil
+        }
     }
     override func layout() {
         super.layout()
@@ -298,17 +318,28 @@ final class LumiHost: NSView {
             let phase = Double(i) * 0.23
             let out = st == .attention
             let k: CGFloat = out ? 1.15 : (waiting ? 0.9 : 1)
-            let bw = size * Self.bodyW * k, bh = size * Self.bodyH * k, leg = size * Self.legL * k
-            let c = Self.color(b.agent)
+            let mini: CGFloat = b.parent != nil ? 0.6 : 1      // a sub-agent: a small one
+            let bw = size * Self.bodyW * k * mini, bh = size * Self.bodyH * k * mini, leg = size * Self.legL * k * mini
+            let fw = size * Self.bodyW * k, fh = size * (Self.bodyH + Self.legL) * k
+            let c = Self.color(b.parent ?? b.agent)
 
             // Little buddy: round body, two eyes, two legs. Flipped coordinates (y down).
+            // A mini one keeps a full-size frame (same lanes and ground), drawn small at its bottom.
             let buddy = CALayer()
-            buddy.bounds = CGRect(x: 0, y: 0, width: bw, height: bh + leg)
+            buddy.bounds = CGRect(x: 0, y: 0, width: fw, height: fh)
+            let fig = b.parent == nil ? buddy : CALayer()
+            if fig !== buddy {
+                fig.frame = CGRect(x: (fw - bw) / 2, y: fh - bh - leg, width: bw, height: bh + leg)
+                buddy.addSublayer(fig)
+            }
             let home = slot * (CGFloat(i) + 0.5)
             buddy.position = CGPoint(x: home, y: bounds.midY)
             buddy.opacity = waiting && !out ? 0.55 : 1
             // Two depth lanes (back: smaller, dimmer, behind): they pass in front of / behind each other.
             // A new buddy starts in front, where the launch animation lands.
+            // A new mini buddy pops out of its parent (same spot, same lane).
+            let born = b.parent != nil && worldX[b.agent] == nil
+            if born, let p = b.parent, let px = builtX[p] { worldX[b.agent] = px; worldLane[b.agent] = worldLane[p] }
             let lane = worldLane[b.agent] ?? (world != nil ? Self.closedLane[b.agent] ?? 1 : 1)
             worldLane[b.agent] = lane
             let ls = laneScale(lane)
@@ -350,7 +381,7 @@ final class LumiHost: NSView {
                 return l
             }
             let left = legLayer(bw * 0.36), right = legLayer(bw * 0.64)
-            buddy.addSublayer(left); buddy.addSublayer(right)
+            fig.addSublayer(left); fig.addSublayer(right)
 
             let body = CALayer()
             body.anchorPoint = CGPoint(x: 0.5, y: 1)     // squash, stretch and tilt keep it standing on its legs
@@ -365,7 +396,8 @@ final class LumiHost: NSView {
                             NSColor.black.withAlphaComponent(0), NSColor.black.withAlphaComponent(0.16)].map { $0.cgColor }
             shade.locations = [0, 0.4, 0.6, 1]
             body.addSublayer(shade)
-            buddy.addSublayer(body)
+            fig.addSublayer(body)
+            if b.parent != nil { antenna(on: body, bw: bw, bh: bh) }
 
             let eyeW = bw * 0.13, eyeH = bh * (st == .done ? 0.06 : 0.22)
             var eyes: [CALayer] = []
@@ -405,6 +437,10 @@ final class LumiHost: NSView {
             }
             root.addSublayer(buddy)
             buddyLayers[b.agent] = buddy
+            if born {
+                fig.add(keys("transform.scale", [0.1, 1.35, 0.9, 1], nil, 0.45), forKey: "pop")
+                fig.add(keys("position.y", [0, -size * 0.6, 0], nil, 0.45, additive: true), forKey: "popUp")
+            }
 
             // Blink every few seconds.
             if st != .done {
@@ -723,7 +759,7 @@ extension LumiHost {
 struct TopWalkers: View {
     @ObservedObject var m: IslandModel
     var body: some View {
-        let buddies = LumiRow.buddies(m.sessions)
+        let buddies = LumiRow.buddies(m.sessions, subagents: m.subagents)
         if !buddies.isEmpty || m.showInventory {          // the inventory shows the scenery even with nobody at work
             GeometryReader { g in
                 let size: CGFloat = 13                                    // the closed island's buddy size
@@ -739,5 +775,26 @@ struct TopWalkers: View {
             }
             .frame(height: m.notchH)
         }
+    }
+}
+
+extension LumiHost {
+    /// A sub-agent's mini buddy: a little antenna with a glowing tip, so it reads as a helper of its parent.
+    func antenna(on body: CALayer, bw: CGFloat, bh: CGFloat) {
+        let stem = CALayer()
+        stem.anchorPoint = CGPoint(x: 0.5, y: 1)
+        stem.bounds = CGRect(x: 0, y: 0, width: max(0.6, bw * 0.08), height: bh * 0.45)
+        stem.position = CGPoint(x: bw * 0.5, y: bh * 0.06)
+        stem.backgroundColor = NSColor.white.withAlphaComponent(0.85).cgColor
+        stem.cornerRadius = bw * 0.04
+        let tip = CALayer()
+        let t = max(1.6, bw * 0.26)
+        tip.bounds = CGRect(x: 0, y: 0, width: t, height: t); tip.cornerRadius = t / 2
+        tip.position = CGPoint(x: bw * 0.5, y: bh * 0.06 - bh * 0.45)
+        tip.backgroundColor = NSColor(red: 1, green: 0.9, blue: 0.45, alpha: 1).cgColor
+        let pulse = CABasicAnimation(keyPath: "opacity")
+        pulse.fromValue = 0.5; pulse.toValue = 1; pulse.duration = 0.7; pulse.autoreverses = true; pulse.repeatCount = .infinity
+        tip.add(pulse, forKey: "pulse")
+        body.addSublayer(stem); body.addSublayer(tip)
     }
 }

@@ -22,6 +22,7 @@ final class SocketServer {
     var onTogetherDemo: (() -> Void)?
     var onDocShots: (() -> Void)?
     var onStatus: ((_ agent: String, _ state: String, _ session: String, _ cwd: String, _ message: String, _ event: String) -> Void)?
+    var onSubagent: ((SubAgentEvent) -> Void)?
 
     private var serverFD: Int32 = -1
     private var source: DispatchSourceRead?
@@ -150,6 +151,21 @@ final class SocketServer {
             let cwd = payload["cwd"] as? String ?? ""
             let message = payload["message"] as? String ?? ""
             let event = payload["event"] as? String ?? payload["hook_event_name"] as? String ?? ""
+            // Sub-agents (Claude's Agent / Task tool): one starts at its PreToolUse, a foreground one ends at its
+            // PostToolUse, a background one at SubagentStop.
+            let hook = payload["hook_event_name"] as? String ?? ""
+            let tool = payload["tool_name"] as? String ?? ""
+            if tool == "Agent" || tool == "Task" || hook == "SubagentStop" {
+                let input = payload["tool_input"] as? [String: Any] ?? [:]
+                let sub = SubAgentEvent(
+                    session: session, agent: agent,
+                    id: payload["tool_use_id"] as? String ?? payload["agent_id"] as? String ?? "",
+                    title: input["description"] as? String ?? "", kind: input["subagent_type"] as? String ?? "",
+                    background: input["run_in_background"] as? Bool ?? false,
+                    phase: hook == "SubagentStop" ? .stop : hook == "PostToolUse" ? .toolDone : .start)
+                DispatchQueue.main.async { [weak self] in self?.onSubagent?(sub) }
+            }
+            if hook == "SubagentStop" { close(fd); return }       // not the parent's own state
             DispatchQueue.main.async { [weak self] in self?.onStatus?(agent, state, session, cwd, message, event) }
             close(fd)
 

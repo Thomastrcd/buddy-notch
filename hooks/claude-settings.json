@@ -90,6 +90,17 @@
           }
         ]
       }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$HOME/.buddy-notch/hook.sh\" status claude working",
+            "timeout": 5
+          }
+        ]
+      }
     ]
   }
 }
