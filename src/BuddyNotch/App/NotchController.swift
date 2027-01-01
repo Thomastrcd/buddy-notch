@@ -28,6 +28,7 @@ final class NotchController {
     private var panel: NotchPanel!
     private var collapseTimer: Timer?
     private var monitors: [Any] = []
+    private var observers: [Any] = []          // NotificationCenter tokens
     private var panelW: CGFloat = 760
     private let panelH: CGFloat = 460
 
@@ -195,6 +196,18 @@ final class NotchController {
     private func startMonitors() {
         // .common so it still fires while a menu is open or the mouse is dragging.
         Repeating.every(0.05) { [weak self] in self?.tick() }
+
+        // Right-click menu open: the pointer goes down into it, off the island. Keep the island open meanwhile.
+        for (name, on) in [(NSMenu.didBeginTrackingNotification, true), (NSMenu.didEndTrackingNotification, false)] {
+            let o = NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                guard let self else { return }
+                self.menuTracking = on
+                // Menu closed with the pointer down in it: stay open until the pointer comes back (or a click
+                // elsewhere / Esc), so a chosen item (the inventory…) is there to see.
+                if !on && self.model.hovering { self.heldByMenu = true }
+            }
+            observers.append(o)
+        }
 
         // A click in another app closes the island, except while a permission waits.
         if let m = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
@@ -536,6 +549,7 @@ final class NotchController {
 
     private func setHover(_ on: Bool) {
         collapseTimer?.invalidate(); collapseTimer = nil
+        if !on { heldByMenu = false }
         if !on && model.hovering && model.notice != nil { model.dismissNotice() }   // read: done
         if model.hovering != on { model.hovering = on }
         // Give the keyboard back to the previous app after a search.
@@ -547,8 +561,11 @@ final class NotchController {
     }
 
     private var debugHold = false
+    private var menuTracking = false
+    private var heldByMenu = false
     private func tick() {
         if debugHold { return }
+        if menuTracking && model.hovering { collapseTimer?.invalidate(); collapseTimer = nil; return }
         // "All screens": follow the mouse, but never while the island is open or something is dragged.
         if model.on(.allScreens) || screen.frame != notchedScreen().frame,
            !model.hovering, NSEvent.pressedMouseButtons == 0, !model.prompterPlaying {
@@ -595,11 +612,14 @@ final class NotchController {
             } else {
                 hoverStart = nil
                 let rect = islandRect(screen)
-                if panel.isKeyWindow {
+                if heldByMenu && !rect.contains(mouse) {
+                    collapseTimer?.invalidate(); collapseTimer = nil   // just chose a menu item: wait for the pointer
+                } else if panel.isKeyWindow {
                     collapseTimer?.invalidate(); collapseTimer = nil   // typing: close by click elsewhere / Esc only
                 } else if mouse.y >= notch.minY && !openTrigger.contains(mouse) && !rect.contains(mouse) {
                     setHover(false)                          // left along the menu bar, past the island: heading for a menu item
                 } else if rect.contains(mouse) {
+                    heldByMenu = false                       // back on the island: normal hover again
                     collapseTimer?.invalidate(); collapseTimer = nil
                 } else if mouse.y < rect.minY {
                     setHover(false)                          // went below the island
