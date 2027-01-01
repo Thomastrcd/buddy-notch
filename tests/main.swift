@@ -83,5 +83,16 @@ for bad in [NSHomeDirectory() + "/.zshrc", NSHomeDirectory() + "/Library/LaunchA
 check(!autoApprovable(title: "Claude veut modifier un fichier", what: NSHomeDirectory() + "/notes.txt", cwd: NSHomeDirectory(), question: false),
       "trusted: home folder is not a project")
 
+// MARK: Buddy XP curve
+check(XPCurve.turnXP(duration: 5, tools: 0) == 5, "xp: a bare turn gives 5")
+check(XPCurve.turnXP(duration: 60, tools: 7) == 12, "xp: +1 per tool")
+check(XPCurve.turnXP(duration: 60, tools: 500) == 25, "xp: tools capped at 20")
+check(XPCurve.turnXP(duration: 180, tools: 0) == 10 && XPCurve.turnXP(duration: 900, tools: 0) == 15, "xp: long turns give more")
+check(XPCurve.turnXP(duration: 900, tools: -3) == 15, "xp: never below the base")
+check((1...8).map(XPCurve.threshold) == [0, 25, 100, 225, 400, 625, 900, 1225], "xp: level thresholds")
+check(XPCurve.level(0) == 1 && XPCurve.level(24) == 1 && XPCurve.level(25) == 2 && XPCurve.level(99) == 2 && XPCurve.level(100) == 3, "xp: levels")
+check((0...2000).allSatisfy { XPCurve.level($0) <= XPCurve.level($0 + 1) }, "xp: level never goes down")
+check(XPCurve.progress(0) == (0, 25) && XPCurve.progress(130) == (30, 125), "xp: progress within the level")
+
 print("\(passes) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

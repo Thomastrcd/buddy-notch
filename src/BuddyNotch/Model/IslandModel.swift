@@ -71,6 +71,7 @@ final class IslandModel: ObservableObject {
     private var previewUntil = Date.distantPast
 
     func setFurniture(_ id: String, out: Bool) {
+        if out && !BuddyXP.unlocked(id) { return }     // locked: earn more XP first
         var p = LumiHost.placed
         if out { if !p.contains(id) { p.append(id) } } else {
             p.removeAll { $0 == id }
@@ -84,7 +85,7 @@ final class IslandModel: ObservableObject {
     /// A buddy shows the action now: the piece is put out if needed, and if no (or not enough) buddy is at work,
     /// stand-ins come along for a little while.
     func previewFurniture(_ actionID: String) {
-        guard let (f, act) = LumiHost.action(actionID) else { return }
+        guard let (f, act) = LumiHost.action(actionID), BuddyXP.unlocked(f) else { return }
         var wait = 0.0
         if !LumiHost.placed.contains(f.id) { setFurniture(f.id, out: true); wait = 0.4 }
         let need = act.duo != nil ? 2 : 1
@@ -607,6 +608,7 @@ final class IslandModel: ObservableObject {
         if st == .done, let start = sessions[i].turnStart {
             let sess = sessions[i]
             sessions[i].turnStart = nil
+            awardXP(agent: sess.agent, duration: now.timeIntervalSince(start), tools: sess.tools)
             if now.timeIntervalSince(start) >= 30 {
                 showRecap(Recap(agent: sess.agent, name: sess.name, project: sess.project,
                                 duration: now.timeIntervalSince(start), tools: sess.tools))

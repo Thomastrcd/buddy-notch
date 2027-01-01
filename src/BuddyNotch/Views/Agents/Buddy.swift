@@ -418,6 +418,7 @@ final class LumiHost: NSView {
                 ch.position = CGPoint(x: bw * CGFloat(cx), y: bh * 0.62)
                 body.addSublayer(ch)
             }
+            dressUp(body: body, agent: b.agent, bw: bw, bh: bh)     // level accessories (BuddyXP)
             if music { headphones(on: body, bw: bw, bh: bh) }
             // State badge: orange "!" when it needs you, green check when done.
             if st != .working {

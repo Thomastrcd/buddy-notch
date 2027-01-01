@@ -46,13 +46,45 @@ struct SceneryInventory: View {
         let _ = m.sceneryVersion
         let placed = Set(LumiHost.placed)
         ScrollView(showsIndicators: false) {
+            LevelsSection(m: m)
             LazyVGrid(columns: cols, spacing: 8) {
-                ForEach(LumiHost.catalog, id: \.id) { f in card(f, out: placed.contains(f.id)) }
+                ForEach(LumiHost.catalog, id: \.id) { f in
+                    if BuddyXP.unlocked(f) { card(f, out: placed.contains(f.id)) } else { locked(f) }
+                }
             }
             .padding(.horizontal, 18).padding(.vertical, 4)
             Text("Les éléments posés apparaissent en haut, de part et d'autre de l'encoche. « Arranger » pour les déplacer.")
                 .font(.system(size: 10)).foregroundColor(tertiary).padding(.horizontal, 18).padding(.bottom, 6)
         }
+    }
+
+    /// Not unlocked yet: greyed, no placing, no preview; what it takes.
+    private func locked(_ f: Furniture) -> some View {
+        let left = max(0, f.unlockXP - BuddyXP.total)
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                FurnitureSprite(id: f.id)
+                    .frame(width: 58, height: 34)
+                    .saturation(0).opacity(0.3)
+                    .overlay(Image(systemName: "lock.fill").font(.system(size: 13, weight: .bold)).foregroundColor(.white.opacity(0.75)))
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(0.04)))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(f.name).font(.system(size: 12, weight: .semibold)).foregroundColor(secondary)
+                    Text("Niveau \(XPCurve.level(f.unlockXP)) requis").font(.system(size: 10)).foregroundColor(tertiary)
+                }
+                Spacer(minLength: 4)
+            }
+            HStack(spacing: 4) {
+                Image(systemName: "sparkles").font(.system(size: 9))
+                Text("encore \(left) XP").font(.system(size: 9.5, weight: .semibold)).monospacedDigit()
+                Spacer(minLength: 0)
+            }
+            .foregroundColor(tertiary)
+            .padding(.vertical, 3)
+        }
+        .padding(9)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.025)))
+        .help("Les tours terminés de tous les agents font monter l'XP du décor")
     }
 
     private func card(_ f: Furniture, out: Bool) -> some View {
