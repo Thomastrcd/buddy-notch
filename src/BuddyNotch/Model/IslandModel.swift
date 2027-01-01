@@ -892,4 +892,6 @@ final class IslandModel: ObservableObject {
     // CI & PR widget (CIService, through gh)
     @Published var ci = CIState()
     var ciRefresh: (() -> Void)?
+    // Water & breaks widget: live break tracking (water log lives in HydrationStore).
+    @Published var breaks = BreakState()
 }
