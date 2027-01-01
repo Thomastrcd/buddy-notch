@@ -798,6 +798,9 @@ final class IslandModel: ObservableObject {
         if let r = request { trusted.insert(r.session) }
         allow()
     }
+    // AI agents usage ("Conso IA" widget), fed by AIUsageService.
+    @Published var aiUsage = AIUsageSummary()
+
     @Published var picks: [Int: [String]] = [:]
     func togglePick(_ q: Int, _ label: String, multi: Bool) {
         var cur = picks[q] ?? []
