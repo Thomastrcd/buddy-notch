@@ -36,6 +36,7 @@ if [ "${1:-}" = "--install" ]; then
     cp src/hook.sh src/buddy-send.py ~/.buddy-notch/
     chmod +x ~/.buddy-notch/hook.sh ~/.buddy-notch/buddy-send.py   # agent hooks run hook.sh directly
     cp src/icons/* ~/.buddy-notch/icons/
+    mkdir -p ~/.buddy-notch/hooks && cp hooks/*.json ~/.buddy-notch/hooks/   # "Brancher" reads its templates here
     codesign --verify ~/.buddy-notch/buddy-notch
     # Note: macOS refuses the first launchd spawn of a new binary ("Launch Constraint Violation");
     # launchd retries after ThrottleInterval (5 s) and that one runs. Harmless, so no workaround.

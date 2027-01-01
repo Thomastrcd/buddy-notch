@@ -390,6 +390,25 @@ final class NotchController {
         }
     }
 
+    /// Wheel (or a vertical swipe) over the page dots: enough of it turns one page, once per burst.
+    private var dotsPush: CGFloat = 0
+    private func dotsTurn(_ step: CGFloat) {
+        let m = model
+        if Date().timeIntervalSince(lastWheelEvent) > 0.35 { dotsPush = 0 }
+        lastWheelEvent = Date()
+        guard Date().timeIntervalSince(lastFlip) > 0.45 else { return }
+        if dotsPush != 0 && (step > 0) != (dotsPush > 0) { dotsPush = 0 }
+        dotsPush += (step > 0 ? 1 : -1) * min(40, max(10, abs(step)))
+        guard abs(dotsPush) > 40 else { return }
+        let next = dotsPush > 0
+        dotsPush = 0
+        guard m.pages.indices.contains(m.pageIndex + (next ? 1 : -1)) else { return }
+        lastFlip = Date()
+        settleMin = 0.01; swipeVelocity = 0
+        m.pageDrag = next ? -1 : 1                       // as if dragged that way: finishSwipe turns the page
+        finishSwipe()
+    }
+
     private func pageSwipe(_ e: NSEvent) -> NSEvent? {
         let m = model
         guard m.mode == .expanded, m.tab == .home, !m.editingHome, !m.jiggle, m.detail == nil, !m.showSetup else { return e }
@@ -401,7 +420,8 @@ final class NotchController {
             let raw = abs(e.scrollingDeltaY) >= abs(e.scrollingDeltaX) ? e.scrollingDeltaY : e.scrollingDeltaX
             let d = e.isDirectionInvertedFromDevice ? -raw : raw      // physical direction, whatever "natural scrolling" says
             guard abs(d) > 0.01 else { return nil }
-            rowScroll(by: -(e.hasPreciseScrollingDeltas ? d : d * 48), glide: true, pages: true)
+            let step = -(e.hasPreciseScrollingDeltas ? d : d * 48)
+            if m.overDots { dotsTurn(step) } else { rowScroll(by: step, glide: true, pages: false) }
             return nil
         }
         // Vertical gestures (smooth-scrolling mice like Logitech's, or two fingers up / down): same as the wheel,
@@ -413,7 +433,8 @@ final class NotchController {
         }
         if swipeAxis == false {
             if e.modifierFlags.contains(.shift) { return e }
-            rowScroll(by: -e.scrollingDeltaY, glide: false, pages: e.momentumPhase == [])
+            if m.overDots || owning { owning = true; if e.momentumPhase == [] { dotsTurn(-e.scrollingDeltaY) }; return nil }
+            rowScroll(by: -e.scrollingDeltaY, glide: false, pages: false)
             return nil
         }
         if e.momentumPhase != [] { return owning ? nil : e }   // inertia: the row keeps it, never switches page
@@ -422,9 +443,9 @@ final class NotchController {
         if e.phase == .changed || e.phase == .began {
             let d = e.scrollingDeltaX            // > 0: fingers move right → towards the previous page
             if !owning {
-                // The row scrolls natively until it reaches its end in that direction.
-                let pastEdge = (d > 0 && m.rowAtStart) || (d < 0 && m.rowAtEnd)
-                guard pastEdge, m.pages.count > 1 else { return e }
+                // Over the widgets the row scrolls natively (and stops at its ends); over the page dots, the
+                // swipe turns the page.
+                guard m.overDots, m.pages.count > 1 else { return e }
                 owning = true
             }
             swipeVelocity = d

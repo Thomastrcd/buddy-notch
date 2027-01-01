@@ -160,6 +160,8 @@ final class IslandModel: ObservableObject {
     @Published var newPageOpen = false
     /// Live horizontal offset while swiping between pages with two fingers.
     @Published var pageDrag: CGFloat = 0
+    /// The pointer is over the page dots: a swipe or the wheel turns the page there.
+    var overDots = false
     /// Horizontal scroll inside the current page (widgets wider than the island).
     @Published var rowOffset: CGFloat = 0
     /// Scroll position of the current page's row (set by mouse drags) and its live x offset.
@@ -394,7 +396,7 @@ final class IslandModel: ObservableObject {
                 // Stop what must stop now; reset what is on screen only once the closing animation is over,
                 // so the content doesn't change while it fades out.
                 arrangingScenery = false
-                mirrorOn = false; mirrorRing = false; scrub = nil; dragCard = nil; editHover = nil; pageDrag = 0
+                mirrorOn = false; mirrorRing = false; scrub = nil; dragCard = nil; editHover = nil; pageDrag = 0; overDots = false
                 closing = true
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { [weak self] in
                     guard let self else { return }

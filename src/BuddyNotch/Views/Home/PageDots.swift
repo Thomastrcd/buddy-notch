@@ -28,5 +28,9 @@ struct PageDots: View {
         }
         .padding(.horizontal, 6).padding(.vertical, 3)
         .background(Capsule().fill(Color.white.opacity(0.06)))
+        // Swiping over the dots turns the page (over the widgets, it scrolls the page's row).
+        .padding(4).contentShape(Rectangle())
+        .onHover { m.overDots = $0 }
+        .onDisappear { m.overDots = false }
     }
 }
