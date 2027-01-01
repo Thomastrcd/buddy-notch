@@ -894,4 +894,7 @@ final class IslandModel: ObservableObject {
     var ciRefresh: (() -> Void)?
     // Water & breaks widget: live break tracking (water log lives in HydrationStore).
     @Published var breaks = BreakState()
+    // Local dev servers (DevServersService): newest first; stop is checked and done by the service.
+    @Published var devServers: [DevServer] = []
+    var devServerStop: ((DevServer) -> Void)?
 }
