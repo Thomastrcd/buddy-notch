@@ -23,7 +23,7 @@ struct WidgetSpec {
 enum WidgetRegistry {
     /// Order of the editor's widget list.
     static let all: [WidgetSpec] = [.agents, .music, .weather, .agenda, .reminders, .note, .pomodoro, .yazio, .github, .hevy, .clock,
-                                         .devices, .countdown, .stocks, .system, .mirror, .ci]
+                                         .devices, .countdown, .stocks, .system, .mirror, .ci, .aiUsage]
     private static let byID = Dictionary(uniqueKeysWithValues: all.map { ($0.card.rawValue, $0) })
     static var cards: [HomeCard] { all.map(\.card) }
     static func spec(_ card: HomeCard) -> WidgetSpec? { byID[card.rawValue] }
