@@ -12,3 +12,4 @@ src/copilot-notch.swift
 src/notch-install.json
 src/notch-simple.json
 releases/
+.claude/worktrees/
