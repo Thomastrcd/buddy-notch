@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 /// Header of the scenery inventory: back, arrange, reset.
 struct InventoryHeader: View {
@@ -58,10 +59,10 @@ struct SceneryInventory: View {
         let accent = m.theme.tokens.accent
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Image(systemName: f.symbol).font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(out ? .white : secondary)
-                    .frame(width: 28, height: 28)
-                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(out ? accent.opacity(0.35) : Color.white.opacity(0.06)))
+                FurnitureSprite(id: f.id)
+                    .frame(width: 58, height: 34)
+                    .opacity(out ? 1 : 0.6)
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(out ? accent.opacity(0.22) : Color.white.opacity(0.05)))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(f.name).font(.system(size: 12, weight: .semibold)).foregroundColor(.white)
                     Text(f.blurb).font(.system(size: 10)).foregroundColor(secondary).lineLimit(2)
@@ -94,5 +95,40 @@ struct SceneryInventory: View {
         .padding(9)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(out ? 0.07 : 0.035)))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(out ? accent.opacity(0.45) : .clear, lineWidth: 1))
+    }
+}
+
+/// The piece itself, drawn (and animated) exactly as in the band, scaled up to fit.
+struct FurnitureSprite: NSViewRepresentable {
+    let id: String
+    func makeNSView(context: Context) -> SpriteView { SpriteView(id: id) }
+    func updateNSView(_ v: SpriteView, context: Context) {}
+
+    final class SpriteView: NSView {
+        /// Draws with the band's helpers (never shown itself).
+        static let drawer = LumiHost(frame: .zero)
+        static let canvas = CGSize(width: 44, height: 24), ground: CGFloat = 22
+        let id: String
+        private var drawn = CGSize.zero
+        init(id: String) { self.id = id; super.init(frame: .zero); wantsLayer = true }
+        required init?(coder: NSCoder) { fatalError() }
+        override var isFlipped: Bool { true }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        override func layout() {
+            super.layout()
+            guard bounds.size != drawn, bounds.width > 0, let root = layer, let f = LumiHost.furniture(id) else { return }
+            drawn = bounds.size
+            root.sublayers?.forEach { $0.removeFromSuperlayer() }
+            let cv = Self.canvas
+            let c = CALayer()
+            c.anchorPoint = .zero
+            c.bounds = CGRect(origin: .zero, size: cv)
+            var p = Prop(x: cv.width / 2)
+            f.draw(Self.drawer, c, &p, cv.width / 2, Self.ground)
+            let k = min(bounds.width / cv.width, bounds.height / cv.height)
+            c.transform = CATransform3DMakeScale(k, k, 1)
+            c.position = CGPoint(x: (bounds.width - cv.width * k) / 2, y: (bounds.height - cv.height * k) / 2)
+            root.addSublayer(c)
+        }
     }
 }
