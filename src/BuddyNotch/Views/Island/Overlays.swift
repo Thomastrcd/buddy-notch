@@ -24,7 +24,7 @@ struct LevelView: View {
                 .frame(width: IslandModel.echoEar)
             Spacer(minLength: m.notchW)
             if let label = hud.label {
-                Text(label).font(.system(size: 11, weight: .semibold)).foregroundColor(.white).lineLimit(1)
+                Text(label).font(.system(size: 11, weight: .semibold)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.75)
                     .frame(width: IslandModel.echoEar)
             } else {
             HStack(spacing: 7) {

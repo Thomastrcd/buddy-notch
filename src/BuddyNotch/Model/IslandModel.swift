@@ -609,6 +609,7 @@ final class IslandModel: ObservableObject {
             let sess = sessions[i]
             sessions[i].turnStart = nil
             awardXP(agent: sess.agent, duration: now.timeIntervalSince(start), tools: sess.tools)
+            recordTurn(start: start, end: now, tools: sess.tools, cwd: sess.cwd)
             if now.timeIntervalSince(start) >= 30 {
                 showRecap(Recap(agent: sess.agent, name: sess.name, project: sess.project,
                                 duration: now.timeIntervalSince(start), tools: sess.tools))
@@ -692,6 +693,9 @@ final class IslandModel: ObservableObject {
     @Published var nextEvent: NextEvent?
     /// Refreshed every 20 s so time-based things (meeting soon) update.
     @Published var clock = Date()
+    // Daily recap ("Ma journée", see DayRecapService): today's counters, persisted per day.
+    @Published var dayRecap = DayRecap.today { didSet { dayRecap.save() } }
+    @Published var dayRecapReady = false     // evening recap not opened yet: the card glows
     /// Timed event starting within 15 min, or started less than 5 min ago.
     var meetingSoon: CalEvent? {
         guard on(.meetingSoon) else { return nil }
